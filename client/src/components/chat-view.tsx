@@ -69,8 +69,8 @@ function EmptyState() {
         </svg>
       </div>
       <h2 className="text-2xl font-bold mb-2 bg-gradient-to-r from-primary to-purple-400 bg-clip-text text-transparent" data-testid="text-welcome-title">Hey Nitin!</h2>
-      <p className="text-muted-foreground max-w-md" data-testid="text-welcome-description">
-        Ready to crush some work today? Tell me what's on your plate.
+      <p className="text-muted-foreground max-w-md font-mono text-sm" data-testid="text-welcome-description">
+        // TODO: Stop procrastinating and ship something 🚀
       </p>
     </div>
   );
