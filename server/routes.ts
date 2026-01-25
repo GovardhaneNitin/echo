@@ -153,6 +153,13 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Session not found" });
       }
 
+      // Get conversation history for context
+      const allMessages = await storage.getMessages(validatedData.sessionId);
+      const conversationHistory = allMessages.map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
       // Save user message
       const userMessage = await storage.createMessage({
         sessionId: validatedData.sessionId,
@@ -160,15 +167,6 @@ export async function registerRoutes(
         content: validatedData.content,
         attachments: validatedData.attachments,
       });
-
-      // Get conversation history for context
-      const allMessages = await storage.getMessages(validatedData.sessionId);
-      const conversationHistory = allMessages
-        .filter((m) => m.id !== userMessage.id)
-        .map((m) => ({
-          role: m.role,
-          content: m.content,
-        }));
 
       // Get current times for context
       const now = new Date();
