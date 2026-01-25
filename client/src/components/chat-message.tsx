@@ -2,6 +2,7 @@ import { Terminal, User, Paperclip, FileText, Image as ImageIcon } from "lucide-
 import { Badge } from "@/components/ui/badge";
 import type { Attachment } from "@shared/schema";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
 
 interface MessageResponse {
   id: string;
@@ -101,7 +102,9 @@ export function ChatMessage({ message }: ChatMessageProps) {
           )}
           data-testid={`text-content-${message.id}`}
         >
-          <div className="whitespace-pre-wrap break-words">{message.content}</div>
+          <div className="prose prose-sm dark:prose-invert max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+            <ReactMarkdown>{message.content}</ReactMarkdown>
+          </div>
         </div>
       </div>
     </div>
