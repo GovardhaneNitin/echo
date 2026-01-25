@@ -171,6 +171,40 @@ export default function Home() {
     [deleteMessageMutation]
   );
 
+  // Clear all data mutation (complete reset)
+  const clearChatMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/clear-all");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions", DEFAULT_SESSION_ID],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions", DEFAULT_SESSION_ID, "messages"],
+      });
+      setSessionReady(false);
+      toast({
+        title: "All data cleared",
+        description: "Chat history and memory have been deleted",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to clear data",
+        description: "Please try again",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleClearChat = useCallback(() => {
+    clearChatMutation.mutate();
+  }, [clearChatMutation]);
+
   const isLoading = sessionLoading || !sessionReady;
 
   return (
@@ -178,6 +212,7 @@ export default function Home() {
       <Navbar
         isEmailMode={isEmailMode}
         onToggleEmailMode={handleToggleEmailMode}
+        onClearChat={handleClearChat}
       />
       <main className="flex-1 overflow-hidden" data-testid="content-main">
         {isEmailMode ? (

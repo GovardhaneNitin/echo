@@ -2,11 +2,13 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Laptop, Mail } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
+import { SettingsDialog } from "./settings-dialog";
 import { cn } from "@/lib/utils";
 
 interface NavbarProps {
   isEmailMode: boolean;
   onToggleEmailMode: () => void;
+  onClearChat: () => void;
 }
 
 function DigitalClock({ timezone, label }: { timezone: string; label: string }) {
@@ -38,7 +40,7 @@ function DigitalClock({ timezone, label }: { timezone: string; label: string }) 
   );
 }
 
-export function Navbar({ isEmailMode, onToggleEmailMode }: NavbarProps) {
+export function Navbar({ isEmailMode, onToggleEmailMode, onClearChat }: NavbarProps) {
   return (
     <header className="flex items-center justify-between gap-4 px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm" data-testid="header-navbar">
       <div className="flex items-center gap-3">
@@ -67,6 +69,7 @@ export function Navbar({ isEmailMode, onToggleEmailMode }: NavbarProps) {
           <Mail className="w-4 h-4" />
           <span className="hidden sm:inline">Daily Report</span>
         </Button>
+        <SettingsDialog onClearChat={onClearChat} />
         <ThemeToggle />
       </div>
     </header>

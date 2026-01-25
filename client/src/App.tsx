@@ -1,9 +1,11 @@
+import { useState, useEffect } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
+import { PasswordScreen } from "@/components/password-screen";
 import Home from "@/pages/home";
 import NotFound from "@/pages/not-found";
 
@@ -17,12 +19,25 @@ function Router() {
 }
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  useEffect(() => {
+    const auth = sessionStorage.getItem("echo_authenticated");
+    if (auth === "true") {
+      setIsAuthenticated(true);
+    }
+  }, []);
+
+  const handleAuthSuccess = () => {
+    setIsAuthenticated(true);
+  };
+
   return (
-    <ThemeProvider defaultTheme="dark" storageKey="workmate-theme">
+    <ThemeProvider defaultTheme="dark" storageKey="echo-theme">
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <Toaster />
-          <Router />
+          {isAuthenticated ? <Router /> : <PasswordScreen onSuccess={handleAuthSuccess} />}
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

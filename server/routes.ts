@@ -111,6 +111,28 @@ export async function registerRoutes(
     }
   });
 
+  // Delete all messages for a session (clear chat)
+  app.delete("/api/sessions/:sessionId/messages", async (req, res) => {
+    try {
+      await storage.deleteMessagesForSession(req.params.sessionId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing messages:", error);
+      res.status(500).json({ error: "Failed to clear messages" });
+    }
+  });
+
+  // Clear all data (complete reset)
+  app.delete("/api/clear-all", async (req, res) => {
+    try {
+      await storage.clearAllData();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing all data:", error);
+      res.status(500).json({ error: "Failed to clear all data" });
+    }
+  });
+
   // === Chat ===
 
   // Send a message and get AI response

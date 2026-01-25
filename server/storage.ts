@@ -20,6 +20,9 @@ export interface IStorage {
   createMessage(message: InsertMessage): Promise<Message>;
   deleteMessage(id: string): Promise<boolean>;
   deleteMessagesForSession(sessionId: string): Promise<boolean>;
+
+  // Clear all data
+  clearAllData(): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -133,6 +136,11 @@ export class MemStorage implements IStorage {
     }
 
     return messagesToDelete.length > 0;
+  }
+
+  async clearAllData(): Promise<void> {
+    this.sessions.clear();
+    this.messages.clear();
   }
 }
 
