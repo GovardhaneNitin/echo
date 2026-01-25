@@ -28,9 +28,10 @@ export const sessions = pgTable("sessions", {
 });
 
 export const insertSessionSchema = createInsertSchema(sessions).omit({
-  id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  id: z.string().optional(),
 });
 
 export type InsertSession = z.infer<typeof insertSessionSchema>;

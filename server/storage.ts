@@ -42,7 +42,11 @@ export class MemStorage implements IStorage {
   }
 
   async createSession(insertSession: InsertSession): Promise<Session> {
-    const id = randomUUID();
+    const id = insertSession.id || randomUUID();
+    // Check if session with this ID already exists
+    if (this.sessions.has(id)) {
+      return this.sessions.get(id)!;
+    }
     const now = new Date();
     const session: Session = {
       id,

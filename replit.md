@@ -2,11 +2,20 @@
 
 ## Overview
 
-WorkMate is a personal AI-powered work assistant platform built with a React frontend and Express backend. The application provides a chat interface where users can interact with an AI assistant (powered by Google's Gemini) that helps with work-related tasks, including drafting professional emails, managing work situations, and providing practical guidance. The assistant is themed as a programmer/coder workspace with dark mode support.
+WorkMate is a personal AI-powered work assistant platform built with a React frontend and Express backend. The application provides a **single persistent chat interface** where users interact with an AI assistant (powered by Google's Gemini) that helps with work-related tasks. The key feature is **persistent memory** - the assistant remembers everything discussed across the entire conversation history.
+
+Key features:
+- Single chat experience with persistent memory
+- AI-powered work guidance using Google Gemini
+- Professional email generation (daily reports, replies, follow-ups)
+- File/image upload support with drag-and-drop
+- Dark/light theme with professional workspace aesthetic
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
+- Preferred communication style: Simple, everyday language
+- Single chat design (no multiple sessions)
+- Memory/context as a key feature
 
 ## System Architecture
 
@@ -18,27 +27,27 @@ Preferred communication style: Simple, everyday language.
 - **Styling**: Tailwind CSS with CSS variables for theming (dark/light mode)
 - **Build Tool**: Vite with React plugin
 
-The frontend follows a component-based architecture with:
-- Pages in `client/src/pages/`
-- Reusable components in `client/src/components/`
-- UI primitives in `client/src/components/ui/`
-- Custom hooks in `client/src/hooks/`
+Key components:
+- `client/src/pages/home.tsx` - Main page with single chat interface
+- `client/src/components/navbar.tsx` - Simple navbar with logo and daily report toggle
+- `client/src/components/chat-view.tsx` - Chat display with messages
+- `client/src/components/chat-input.tsx` - Message input with file upload
+- `client/src/components/email-generator.tsx` - Email generation tool
 
 ### Backend Architecture
 - **Framework**: Express.js with TypeScript
 - **API Design**: RESTful endpoints under `/api/`
-- **Database ORM**: Drizzle ORM with PostgreSQL
+- **Storage**: In-memory storage (`MemStorage`)
 - **AI Integration**: Google Gemini AI for chat responses and email generation
 
-The backend uses an in-memory storage implementation (`MemStorage`) that can be swapped for database storage. Key entities include:
-- Sessions: Chat conversation containers
-- Messages: Individual chat messages with optional file attachments
+Key files:
+- `server/routes.ts` - API endpoints
+- `server/storage.ts` - In-memory data storage
+- `server/gemini.ts` - Gemini AI integration with memory-focused prompt
 
-### Data Storage
-- **Database**: PostgreSQL with Drizzle ORM
-- **Schema Location**: `shared/schema.ts`
-- **Migrations**: Generated in `./migrations` directory
-- **Session Storage**: Currently uses in-memory storage with interface designed for easy database migration
+### Data Model
+- **Sessions**: Single default session for persistent chat
+- **Messages**: Individual chat messages with optional file attachments
 
 ### Build System
 - **Development**: tsx for running TypeScript directly
@@ -50,11 +59,6 @@ The backend uses an in-memory storage implementation (`MemStorage`) that can be 
 ### AI Services
 - **Google Gemini AI** (`@google/genai`): Powers the WorkMate assistant for chat responses and email generation. Requires `GEMINI_API_KEY` environment variable.
 
-### Database
-- **PostgreSQL**: Primary database, requires `DATABASE_URL` environment variable
-- **Drizzle ORM**: Type-safe database operations with schema-first approach
-- **connect-pg-simple**: PostgreSQL session store for Express sessions
-
 ### UI Framework
 - **Radix UI**: Comprehensive set of accessible UI primitives
 - **shadcn/ui**: Pre-configured component library using Radix primitives
@@ -65,3 +69,10 @@ The backend uses an in-memory storage implementation (`MemStorage`) that can be 
 - **Zod**: Runtime schema validation (used with drizzle-zod for type generation)
 - **date-fns**: Date manipulation utilities
 - **lucide-react**: Icon library
+
+## Recent Changes
+
+- Redesigned to single-chat experience (removed multiple sessions/sidebar)
+- Added simple navbar with logo and daily report toggle
+- Enhanced AI prompt to emphasize memory and context retention
+- Changed logo to laptop icon for work-specific branding
