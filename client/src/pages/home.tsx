@@ -213,6 +213,10 @@ export default function Home() {
         isEmailMode={isEmailMode}
         onToggleEmailMode={handleToggleEmailMode}
         onClearChat={handleClearChat}
+        onLock={() => {
+          sessionStorage.removeItem("echo_authenticated");
+          window.location.reload();
+        }}
       />
       <main className="flex-1 overflow-hidden" data-testid="content-main">
         {isEmailMode ? (
