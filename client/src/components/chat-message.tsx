@@ -82,7 +82,7 @@ export function ChatMessage({ message, onDelete }: ChatMessageProps) {
         )}
       >
         <span className="text-xs font-medium text-muted-foreground" data-testid={`text-sender-${message.id}`}>
-          {isUser ? "You" : "WorkMate"}
+          {isUser ? "You" : "Echo"}
         </span>
 
         {message.attachments && message.attachments.length > 0 && (
@@ -141,7 +141,7 @@ export function TypingIndicator() {
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-muted-foreground">
-          WorkMate
+          Echo
         </span>
         <div className="flex items-center gap-1 rounded-lg px-4 py-3 bg-card border border-card-border">
           <div className="typing-dot w-2 h-2 rounded-full bg-muted-foreground" />

@@ -1,8 +1,8 @@
-# WorkMate - Personal Work Assistant
+# Echo - Personal Work Assistant
 
 ## Overview
 
-WorkMate is a personal AI-powered work assistant platform built with a React frontend and Express backend. The application provides a **single persistent chat interface** where users interact with an AI assistant (powered by Google's Gemini) that helps with work-related tasks. The key feature is **persistent memory** - the assistant remembers everything discussed across the entire conversation history.
+Echo is a personal AI-powered work assistant platform built with a React frontend and Express backend. The application provides a **single persistent chat interface** where users interact with an AI assistant named "Echo" (powered by Google's Gemini) that helps with work-related tasks. The key feature is **persistent memory** - the assistant remembers everything discussed across the entire conversation history.
 
 Key features:
 - Single chat experience with persistent memory

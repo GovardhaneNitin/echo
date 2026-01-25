@@ -63,7 +63,7 @@ function EmptyState() {
       <div className="flex items-center justify-center w-16 h-16 mb-6 rounded-lg bg-primary/10 glow-primary">
         <Laptop className="w-8 h-8 text-primary" />
       </div>
-      <h2 className="text-xl font-semibold mb-2" data-testid="text-welcome-title">Welcome to WorkMate</h2>
+      <h2 className="text-xl font-semibold mb-2" data-testid="text-welcome-title">Welcome to Echo</h2>
       <p className="text-muted-foreground max-w-md font-mono" data-testid="text-welcome-description">
         // TODO: Stop procrastinating and get stuff done
       </p>

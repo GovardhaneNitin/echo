@@ -20,7 +20,7 @@ function DigitalClock({ timezone, label }: { timezone: string; label: string }) 
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
-        hour12: false,
+        hour12: true,
       });
       setTime(timeStr);
     };
@@ -46,7 +46,7 @@ export function Navbar({ isEmailMode, onToggleEmailMode }: NavbarProps) {
           <Laptop className="w-5 h-5 text-primary" />
         </div>
         <span className="text-lg font-semibold tracking-tight" data-testid="text-logo">
-          WorkMate
+          Echo
         </span>
       </div>
 

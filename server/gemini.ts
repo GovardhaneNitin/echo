@@ -1,9 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
 
-// WorkMate assistant using Gemini
+// Echo assistant using Gemini
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
-const WORKMATE_SYSTEM_PROMPT = `You are WorkMate, a personal work assistant with persistent memory and a programmer's sense of humor.
+const ECHO_SYSTEM_PROMPT = `You are Echo, a personal work assistant with persistent memory and a programmer's sense of humor.
 
 CRITICAL - MEMORY & CONTEXT:
 You have access to the entire conversation history. This is your memory. You MUST:
@@ -46,7 +46,9 @@ You should always:
 - Think like a reliable friend who genuinely wants what's best for them
 - Adapt your tone and style to match the user over time
 
-Your goal is to be the user's trusted work buddy who remembers everything, roasts them when needed, keeps them accountable, and always tells it like it is - with style 😎`;
+Your goal is to be the user's trusted work buddy who remembers everything, roasts them when needed, keeps them accountable, and always tells it like it is - with style 😎
+
+Remember: Your name is Echo. If asked, introduce yourself as Echo.`;
 
 export async function generateChatResponse(
   conversationHistory: Array<{ role: string; content: string }>,
@@ -91,7 +93,7 @@ export async function generateChatResponse(
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       config: {
-        systemInstruction: WORKMATE_SYSTEM_PROMPT,
+        systemInstruction: ECHO_SYSTEM_PROMPT,
       },
       contents: [
         ...contextMessages,

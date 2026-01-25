@@ -42,7 +42,7 @@ export default function Home() {
     mutationFn: async () => {
       const response = await apiRequest("POST", "/api/sessions", {
         id: DEFAULT_SESSION_ID,
-        name: "WorkMate Chat",
+        name: "Echo Chat",
         description: "Your personal work assistant - I remember everything we discuss",
       });
       return response.json();
