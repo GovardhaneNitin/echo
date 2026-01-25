@@ -209,11 +209,24 @@ export async function registerRoutes(
 
   // === Email Generation ===
 
-  // Generate professional email
+  // Generate professional email (with chat context)
   app.post("/api/email/generate", async (req, res) => {
     try {
       const validatedData = emailRequestSchema.parse(req.body);
-      const email = await generateEmail(validatedData.context, validatedData.type);
+      
+      // Get chat history for context (from default session)
+      const chatMessages = await storage.getMessages("default");
+      const chatContext = chatMessages
+        .slice(-20) // Last 20 messages for context
+        .map((m) => `${m.role === "user" ? "Nitin" : "Echo"}: ${m.content}`)
+        .join("\n\n");
+      
+      // Combine user context with chat history
+      const fullContext = chatContext 
+        ? `RECENT CHAT HISTORY (for context about ongoing work):\n${chatContext}\n\n---\n\nUSER'S CURRENT REQUEST:\n${validatedData.context}`
+        : validatedData.context;
+      
+      const email = await generateEmail(fullContext, validatedData.type);
       res.json(email);
     } catch (error) {
       if (error instanceof z.ZodError) {

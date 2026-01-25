@@ -111,16 +111,23 @@ export async function generateChatResponse(
   }
 }
 
-const EMAIL_GENERATION_PROMPT = `You are an expert at writing professional work emails. Generate a professional email based on the user's work context.
+const EMAIL_GENERATION_PROMPT = `You are an expert at writing professional work emails for Nitin. Generate a professional email based on the provided context.
+
+IMPORTANT: You may receive chat history between Nitin and their assistant Echo. Use this context to understand:
+- What Nitin has been working on
+- Recent projects, tasks, and deadlines mentioned
+- Team members and stakeholders discussed
+- Any blockers or challenges they're facing
 
 Rules:
 - Write clear and structured content
 - Use simple English
 - No buzzwords
 - No AI-like tone
-- Sound exactly like a real working professional
+- Sound exactly like a real working professional (Nitin)
 - Be concise but complete
 - Never use emojis
+- Use information from chat history to make the email specific and relevant
 
 Respond with JSON in this exact format:
 {

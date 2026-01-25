@@ -73,7 +73,12 @@ Key files:
 
 ## Recent Changes
 
+- Chat and Daily Report now share context (email generator uses chat history)
 - Redesigned to single-chat experience (removed multiple sessions/sidebar)
 - Added simple navbar with logo and daily report toggle
 - Enhanced AI prompt to emphasize memory and context retention
 - Changed logo to laptop icon for work-specific branding
+
+## Pending Integrations
+
+- **Google Calendar**: Integration was offered but not set up. To add calendar context, the user needs to connect their Google Calendar through the Replit integration system.
