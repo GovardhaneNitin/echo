@@ -13,6 +13,7 @@ Key features:
 
 ## User Preferences
 
+- **User's name**: Nitin (Echo always addresses user by name)
 - Preferred communication style: Simple, everyday language
 - Single chat design (no multiple sessions)
 - Memory/context as a key feature
