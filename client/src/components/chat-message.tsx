@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Laptop, User, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
+import { User, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   ContextMenu,
@@ -71,7 +71,13 @@ export function ChatMessage({ message, onDelete }: ChatMessageProps) {
         {isUser ? (
           <User className="w-4 h-4 text-accent-foreground" />
         ) : (
-          <Laptop className="w-4 h-4 text-white" />
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="4" width="20" height="13" rx="2" stroke="white" strokeWidth="1.5" fill="none"/>
+            <rect x="4" y="6" width="16" height="9" rx="1" fill="white" fillOpacity="0.15"/>
+            <path d="M7 20h10" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+            <path d="M9 17v3" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+            <path d="M15 17v3" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+          </svg>
         )}
       </div>
 
@@ -137,7 +143,13 @@ export function TypingIndicator() {
   return (
     <div className="message-appear flex gap-3 p-4" data-testid="container-typing-indicator">
       <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-purple-600 shrink-0">
-        <Laptop className="w-4 h-4 text-white animate-pulse" />
+        <svg className="animate-pulse" width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="4" width="20" height="13" rx="2" stroke="white" strokeWidth="1.5" fill="none"/>
+          <rect x="4" y="6" width="16" height="9" rx="1" fill="white" fillOpacity="0.15"/>
+          <path d="M7 20h10" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+          <path d="M9 17v3" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+          <path d="M15 17v3" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+        </svg>
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-muted-foreground flex items-center gap-2">

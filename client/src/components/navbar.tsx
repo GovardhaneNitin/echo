@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Laptop, Mail, Lock } from "lucide-react";
+import { Mail, Lock } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { SettingsDialog } from "./settings-dialog";
 import { cn } from "@/lib/utils";
@@ -45,15 +45,18 @@ export function Navbar({ isEmailMode, onToggleEmailMode, onClearChat, onLock }: 
   return (
     <header className="flex items-center justify-between gap-4 px-4 py-3 border-b border-border bg-background/80 backdrop-blur-sm" data-testid="header-navbar">
       <div className="flex items-center gap-3">
-        <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-gradient-to-br from-primary via-primary/80 to-purple-600 shadow-lg shadow-primary/25">
-          <Laptop className="w-5 h-5 text-white" />
+        <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary via-purple-500 to-purple-700 shadow-lg shadow-primary/30">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="4" width="20" height="13" rx="2" stroke="white" strokeWidth="1.5" fill="none"/>
+            <rect x="4" y="6" width="16" height="9" rx="1" fill="white" fillOpacity="0.15"/>
+            <path d="M7 20h10" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+            <path d="M9 17v3" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+            <path d="M15 17v3" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+          </svg>
         </div>
-        <div className="flex flex-col">
-          <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-primary to-purple-400 bg-clip-text text-transparent" data-testid="text-logo">
-            Echo
-          </span>
-          <span className="text-[10px] text-muted-foreground -mt-1">Work Assistant</span>
-        </div>
+        <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-primary to-purple-400 bg-clip-text text-transparent" data-testid="text-logo">
+          Echo
+        </span>
       </div>
 
       <div className="hidden sm:flex items-center gap-1 px-3 py-1 rounded-lg bg-card border border-card-border" data-testid="container-clocks">
