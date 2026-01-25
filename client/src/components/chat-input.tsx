@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Send, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
+import { Send, Paperclip, X, FileText, Image as ImageIcon, Loader2 } from "lucide-react";
 import type { Attachment } from "@shared/schema";
 import { cn } from "@/lib/utils";
 
@@ -174,7 +174,11 @@ export function ChatInput({
             className="shrink-0"
             data-testid="button-send-message"
           >
-            <Send className="w-4 h-4" />
+            {isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Send className="w-4 h-4" />
+            )}
           </Button>
         </div>
 

@@ -137,18 +137,36 @@ export function TypingIndicator() {
   return (
     <div className="message-appear flex gap-3 p-4" data-testid="container-typing-indicator">
       <div className="flex items-center justify-center w-8 h-8 rounded-md bg-primary/10 shrink-0">
-        <Terminal className="w-4 h-4 text-primary" />
+        <Terminal className="w-4 h-4 text-primary animate-pulse" />
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground flex items-center gap-2">
           Echo
+          <span className="text-primary/70 font-mono text-[10px]">thinking...</span>
         </span>
-        <div className="flex items-center gap-1 rounded-lg px-4 py-3 bg-card border border-card-border">
-          <div className="typing-dot w-2 h-2 rounded-full bg-muted-foreground" />
-          <div className="typing-dot w-2 h-2 rounded-full bg-muted-foreground" />
-          <div className="typing-dot w-2 h-2 rounded-full bg-muted-foreground" />
+        <div className="flex items-center gap-2 rounded-lg px-4 py-3 bg-card border border-card-border">
+          <div className="flex items-center gap-1">
+            <div className="typing-dot w-2 h-2 rounded-full bg-primary" style={{ animationDelay: "0ms" }} />
+            <div className="typing-dot w-2 h-2 rounded-full bg-primary" style={{ animationDelay: "150ms" }} />
+            <div className="typing-dot w-2 h-2 rounded-full bg-primary" style={{ animationDelay: "300ms" }} />
+          </div>
+          <span className="text-xs text-muted-foreground font-mono ml-2">processing request</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function LoadingSpinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const sizeClasses = {
+    sm: "w-4 h-4",
+    md: "w-6 h-6",
+    lg: "w-8 h-8",
+  };
+
+  return (
+    <div className={cn("spinner", sizeClasses[size])} data-testid="spinner-loading">
+      <div className="spinner-ring" />
     </div>
   );
 }
