@@ -1,16 +1,186 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { generateChatResponse, generateEmail } from "./gemini";
+import { insertSessionSchema, insertMessageSchema, emailRequestSchema } from "@shared/schema";
+import { z } from "zod";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // === Sessions ===
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Get all sessions
+  app.get("/api/sessions", async (req, res) => {
+    try {
+      const sessions = await storage.getSessions();
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching sessions:", error);
+      res.status(500).json({ error: "Failed to fetch sessions" });
+    }
+  });
+
+  // Get single session
+  app.get("/api/sessions/:id", async (req, res) => {
+    try {
+      const session = await storage.getSession(req.params.id);
+      if (!session) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      res.json(session);
+    } catch (error) {
+      console.error("Error fetching session:", error);
+      res.status(500).json({ error: "Failed to fetch session" });
+    }
+  });
+
+  // Create session
+  app.post("/api/sessions", async (req, res) => {
+    try {
+      const validatedData = insertSessionSchema.parse(req.body);
+      const session = await storage.createSession(validatedData);
+      res.status(201).json(session);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating session:", error);
+      res.status(500).json({ error: "Failed to create session" });
+    }
+  });
+
+  // Update session
+  app.patch("/api/sessions/:id", async (req, res) => {
+    try {
+      const updateSchema = insertSessionSchema.partial();
+      const validatedData = updateSchema.parse(req.body);
+      const session = await storage.updateSession(req.params.id, validatedData);
+      if (!session) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      res.json(session);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating session:", error);
+      res.status(500).json({ error: "Failed to update session" });
+    }
+  });
+
+  // Delete session
+  app.delete("/api/sessions/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteSession(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting session:", error);
+      res.status(500).json({ error: "Failed to delete session" });
+    }
+  });
+
+  // === Messages ===
+
+  // Get messages for a session
+  app.get("/api/sessions/:sessionId/messages", async (req, res) => {
+    try {
+      const messages = await storage.getMessages(req.params.sessionId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  // === Chat ===
+
+  // Send a message and get AI response
+  app.post("/api/chat", async (req, res) => {
+    try {
+      // Validate using insertMessageSchema extended for chat
+      const chatSchema = insertMessageSchema.pick({
+        sessionId: true,
+        content: true,
+        attachments: true,
+      });
+
+      const validatedData = chatSchema.parse(req.body);
+
+      // Verify session exists
+      const session = await storage.getSession(validatedData.sessionId);
+      if (!session) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+
+      // Save user message
+      const userMessage = await storage.createMessage({
+        sessionId: validatedData.sessionId,
+        role: "user",
+        content: validatedData.content,
+        attachments: validatedData.attachments,
+      });
+
+      // Get conversation history for context
+      const allMessages = await storage.getMessages(validatedData.sessionId);
+      const conversationHistory = allMessages
+        .filter((m) => m.id !== userMessage.id)
+        .map((m) => ({
+          role: m.role,
+          content: m.content,
+        }));
+
+      // Generate AI response
+      const aiResponseText = await generateChatResponse(
+        conversationHistory,
+        validatedData.content,
+        validatedData.attachments?.map((a) => ({
+          name: a.name,
+          type: a.type,
+          base64: a.base64,
+        }))
+      );
+
+      // Save assistant message
+      const assistantMessage = await storage.createMessage({
+        sessionId: validatedData.sessionId,
+        role: "assistant",
+        content: aiResponseText,
+      });
+
+      res.json({
+        userMessage,
+        assistantMessage,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error in chat:", error);
+      res.status(500).json({ error: "Failed to process chat message" });
+    }
+  });
+
+  // === Email Generation ===
+
+  // Generate professional email
+  app.post("/api/email/generate", async (req, res) => {
+    try {
+      const validatedData = emailRequestSchema.parse(req.body);
+      const email = await generateEmail(validatedData.context, validatedData.type);
+      res.json(email);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error generating email:", error);
+      res.status(500).json({ error: "Failed to generate email" });
+    }
+  });
 
   return httpServer;
 }

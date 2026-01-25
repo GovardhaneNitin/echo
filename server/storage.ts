@@ -1,37 +1,127 @@
-import { type User, type InsertUser } from "@shared/schema";
 import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import type {
+  Session,
+  InsertSession,
+  Message,
+  InsertMessage,
+} from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Sessions
+  getSessions(): Promise<Session[]>;
+  getSession(id: string): Promise<Session | undefined>;
+  createSession(session: InsertSession): Promise<Session>;
+  updateSession(id: string, updates: Partial<InsertSession>): Promise<Session | undefined>;
+  deleteSession(id: string): Promise<boolean>;
+
+  // Messages
+  getMessages(sessionId: string): Promise<Message[]>;
+  getMessage(id: string): Promise<Message | undefined>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  deleteMessagesForSession(sessionId: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private sessions: Map<string, Session>;
+  private messages: Map<string, Message>;
 
   constructor() {
-    this.users = new Map();
+    this.sessions = new Map();
+    this.messages = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+  // Sessions
+  async getSessions(): Promise<Session[]> {
+    return Array.from(this.sessions.values()).sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async getSession(id: string): Promise<Session | undefined> {
+    return this.sessions.get(id);
+  }
+
+  async createSession(insertSession: InsertSession): Promise<Session> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const now = new Date();
+    const session: Session = {
+      id,
+      name: insertSession.name,
+      description: insertSession.description || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.sessions.set(id, session);
+    return session;
+  }
+
+  async updateSession(
+    id: string,
+    updates: Partial<InsertSession>
+  ): Promise<Session | undefined> {
+    const session = this.sessions.get(id);
+    if (!session) return undefined;
+
+    const updatedSession: Session = {
+      ...session,
+      ...updates,
+      updatedAt: new Date(),
+    };
+    this.sessions.set(id, updatedSession);
+    return updatedSession;
+  }
+
+  async deleteSession(id: string): Promise<boolean> {
+    const existed = this.sessions.has(id);
+    this.sessions.delete(id);
+    // Also delete all messages for this session
+    await this.deleteMessagesForSession(id);
+    return existed;
+  }
+
+  // Messages
+  async getMessages(sessionId: string): Promise<Message[]> {
+    return Array.from(this.messages.values())
+      .filter((m) => m.sessionId === sessionId)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }
+
+  async getMessage(id: string): Promise<Message | undefined> {
+    return this.messages.get(id);
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const id = randomUUID();
+    const message: Message = {
+      id,
+      sessionId: insertMessage.sessionId,
+      role: insertMessage.role,
+      content: insertMessage.content,
+      attachments: insertMessage.attachments || null,
+      createdAt: new Date(),
+    };
+    this.messages.set(id, message);
+
+    // Update session's updatedAt
+    const session = this.sessions.get(insertMessage.sessionId);
+    if (session) {
+      session.updatedAt = new Date();
+      this.sessions.set(insertMessage.sessionId, session);
+    }
+
+    return message;
+  }
+
+  async deleteMessagesForSession(sessionId: string): Promise<boolean> {
+    const messagesToDelete = Array.from(this.messages.values())
+      .filter((m) => m.sessionId === sessionId)
+      .map((m) => m.id);
+
+    for (const id of messagesToDelete) {
+      this.messages.delete(id);
+    }
+
+    return messagesToDelete.length > 0;
   }
 }
 
