@@ -15,7 +15,7 @@ interface ChatInputProps {
 export function ChatInput({
   onSendMessage,
   isLoading = false,
-  placeholder = "Describe your work situation or ask anything...",
+  placeholder = "sudo make me productive...",
 }: ChatInputProps) {
   const [message, setMessage] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -188,7 +188,7 @@ export function ChatInput({
       </div>
 
       <p className="mt-2 text-xs text-center text-muted-foreground" data-testid="text-input-hint">
-        Press Enter to send, Shift+Enter for new line
+        Made with 💖 by Nitin
       </p>
     </div>
   );

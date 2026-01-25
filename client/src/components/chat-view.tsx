@@ -3,7 +3,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessage, TypingIndicator } from "./chat-message";
 import { ChatInput } from "./chat-input";
-import { Laptop, Brain } from "lucide-react";
+import { Laptop } from "lucide-react";
 import type { Attachment } from "@shared/schema";
 
 interface MessageResponse {
@@ -63,39 +63,9 @@ function EmptyState() {
         <Laptop className="w-8 h-8 text-primary" />
       </div>
       <h2 className="text-xl font-semibold mb-2" data-testid="text-welcome-title">Welcome to WorkMate</h2>
-      <p className="text-muted-foreground max-w-md mb-8" data-testid="text-welcome-description">
-        I'm your personal work assistant with persistent memory. Share what you're working on,
-        and I'll remember our conversations to provide better, contextual guidance over time.
+      <p className="text-muted-foreground max-w-md font-mono" data-testid="text-welcome-description">
+        // TODO: Stop procrastinating and get stuff done
       </p>
-      <div className="grid gap-3 max-w-lg w-full" data-testid="container-tips">
-        <div className="flex items-start gap-3 p-4 rounded-lg bg-card border border-card-border text-left">
-          <Brain className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium">I remember everything</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Share your projects, team members, deadlines - I'll recall them in future conversations
-            </p>
-          </div>
-        </div>
-        <div className="flex items-start gap-3 p-4 rounded-lg bg-card border border-card-border text-left">
-          <div className="text-primary text-lg">{">"}</div>
-          <div>
-            <p className="text-sm font-medium">Share your work context</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Tell me about your current tasks, blockers, or decisions you need to make
-            </p>
-          </div>
-        </div>
-        <div className="flex items-start gap-3 p-4 rounded-lg bg-card border border-card-border text-left">
-          <div className="text-primary text-lg">{">"}</div>
-          <div>
-            <p className="text-sm font-medium">Get actionable guidance</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              I'll help you decide what to do next and how to communicate professionally
-            </p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
