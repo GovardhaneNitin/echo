@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Zap, User, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
+import { Laptop, User, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   ContextMenu,
@@ -71,7 +71,7 @@ export function ChatMessage({ message, onDelete }: ChatMessageProps) {
         {isUser ? (
           <User className="w-4 h-4 text-accent-foreground" />
         ) : (
-          <Zap className="w-4 h-4 text-white" />
+          <Laptop className="w-4 h-4 text-white" />
         )}
       </div>
 
@@ -137,7 +137,7 @@ export function TypingIndicator() {
   return (
     <div className="message-appear flex gap-3 p-4" data-testid="container-typing-indicator">
       <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-purple-600 shrink-0">
-        <Zap className="w-4 h-4 text-white animate-pulse" />
+        <Laptop className="w-4 h-4 text-white animate-pulse" />
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-muted-foreground flex items-center gap-2">

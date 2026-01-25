@@ -3,7 +3,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessage, TypingIndicator } from "./chat-message";
 import { ChatInput } from "./chat-input";
-import { Zap } from "lucide-react";
+import { Laptop } from "lucide-react";
 import type { Attachment } from "@shared/schema";
 
 interface MessageResponse {
@@ -61,7 +61,7 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center h-full p-8 text-center" data-testid="container-empty-state">
       <div className="flex items-center justify-center w-16 h-16 mb-6 rounded-xl bg-gradient-to-br from-primary via-primary/80 to-purple-600 shadow-xl shadow-primary/30">
-        <Zap className="w-8 h-8 text-white" />
+        <Laptop className="w-8 h-8 text-white" />
       </div>
       <h2 className="text-2xl font-bold mb-2 bg-gradient-to-r from-primary to-purple-400 bg-clip-text text-transparent" data-testid="text-welcome-title">Hey Nitin!</h2>
       <p className="text-muted-foreground max-w-md" data-testid="text-welcome-description">
