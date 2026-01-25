@@ -18,6 +18,7 @@ export interface IStorage {
   getMessages(sessionId: string): Promise<Message[]>;
   getMessage(id: string): Promise<Message | undefined>;
   createMessage(message: InsertMessage): Promise<Message>;
+  deleteMessage(id: string): Promise<boolean>;
   deleteMessagesForSession(sessionId: string): Promise<boolean>;
 }
 
@@ -114,6 +115,12 @@ export class MemStorage implements IStorage {
     }
 
     return message;
+  }
+
+  async deleteMessage(id: string): Promise<boolean> {
+    const existed = this.messages.has(id);
+    this.messages.delete(id);
+    return existed;
   }
 
   async deleteMessagesForSession(sessionId: string): Promise<boolean> {

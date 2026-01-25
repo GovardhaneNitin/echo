@@ -20,6 +20,7 @@ interface ChatViewProps {
   isLoading: boolean;
   isTyping: boolean;
   onSendMessage: (content: string, attachments?: Attachment[]) => void;
+  onDeleteMessage?: (id: string) => void;
 }
 
 function MessageSkeleton() {
@@ -75,6 +76,7 @@ export function ChatView({
   isLoading,
   isTyping,
   onSendMessage,
+  onDeleteMessage,
 }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -93,7 +95,7 @@ export function ChatView({
         ) : (
           <div className="flex flex-col">
             {messages.map((message) => (
-              <ChatMessage key={message.id} message={message} />
+              <ChatMessage key={message.id} message={message} onDelete={onDeleteMessage} />
             ))}
             {isTyping && <TypingIndicator />}
             <div ref={messagesEndRef} />

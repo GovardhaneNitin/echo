@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Laptop, Mail } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
@@ -6,6 +7,35 @@ import { cn } from "@/lib/utils";
 interface NavbarProps {
   isEmailMode: boolean;
   onToggleEmailMode: () => void;
+}
+
+function DigitalClock({ timezone, label }: { timezone: string; label: string }) {
+  const [time, setTime] = useState("");
+
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("en-US", {
+        timeZone: timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      });
+      setTime(timeStr);
+    };
+
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, [timezone]);
+
+  return (
+    <div className="flex flex-col items-center px-2" data-testid={`clock-${label.toLowerCase()}`}>
+      <span className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</span>
+      <span className="font-mono text-sm font-medium tabular-nums">{time}</span>
+    </div>
+  );
 }
 
 export function Navbar({ isEmailMode, onToggleEmailMode }: NavbarProps) {
@@ -18,6 +48,12 @@ export function Navbar({ isEmailMode, onToggleEmailMode }: NavbarProps) {
         <span className="text-lg font-semibold tracking-tight" data-testid="text-logo">
           WorkMate
         </span>
+      </div>
+
+      <div className="hidden sm:flex items-center gap-1 px-3 py-1 rounded-lg bg-card border border-card-border" data-testid="container-clocks">
+        <DigitalClock timezone="Asia/Kolkata" label="India" />
+        <div className="w-px h-8 bg-border mx-1" />
+        <DigitalClock timezone="Europe/Rome" label="Italy" />
       </div>
 
       <div className="flex items-center gap-2">

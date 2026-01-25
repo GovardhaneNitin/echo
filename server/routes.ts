@@ -97,6 +97,20 @@ export async function registerRoutes(
     }
   });
 
+  // Delete a single message
+  app.delete("/api/messages/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteMessage(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Message not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting message:", error);
+      res.status(500).json({ error: "Failed to delete message" });
+    }
+  });
+
   // === Chat ===
 
   // Send a message and get AI response
@@ -134,10 +148,16 @@ export async function registerRoutes(
           content: m.content,
         }));
 
+      // Get current times for context
+      const now = new Date();
+      const indianTime = now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true, weekday: "short", day: "numeric", month: "short" });
+      const italianTime = now.toLocaleString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hour12: false, weekday: "short", day: "numeric", month: "short" });
+      const timeContext = `[Current time - India: ${indianTime} | Italy: ${italianTime}]`;
+
       // Generate AI response
       const aiResponseText = await generateChatResponse(
         conversationHistory,
-        validatedData.content,
+        `${timeContext}\n\n${validatedData.content}`,
         validatedData.attachments?.map((a) => ({
           name: a.name,
           type: a.type,

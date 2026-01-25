@@ -96,6 +96,25 @@ export default function Home() {
     },
   });
 
+  // Delete message mutation
+  const deleteMessageMutation = useMutation({
+    mutationFn: async (messageId: string) => {
+      await apiRequest("DELETE", `/api/messages/${messageId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions", DEFAULT_SESSION_ID, "messages"],
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to delete message",
+        description: "Please try again",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Generate email mutation
   const generateEmailMutation = useMutation({
     mutationFn: async (data: { context: string; type: string }) => {
@@ -145,6 +164,13 @@ export default function Home() {
     [generateEmailMutation]
   );
 
+  const handleDeleteMessage = useCallback(
+    (messageId: string) => {
+      deleteMessageMutation.mutate(messageId);
+    },
+    [deleteMessageMutation]
+  );
+
   const isLoading = sessionLoading || !sessionReady;
 
   return (
@@ -166,6 +192,7 @@ export default function Home() {
             isLoading={isLoading || messagesLoading}
             isTyping={isTyping}
             onSendMessage={handleSendMessage}
+            onDeleteMessage={handleDeleteMessage}
           />
         )}
       </main>

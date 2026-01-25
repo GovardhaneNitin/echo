@@ -1,5 +1,12 @@
-import { Terminal, User, Paperclip, FileText, Image as ImageIcon } from "lucide-react";
+import { useState } from "react";
+import { Terminal, User, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import type { Attachment } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
@@ -15,6 +22,7 @@ interface MessageResponse {
 
 interface ChatMessageProps {
   message: MessageResponse;
+  onDelete?: (id: string) => void;
 }
 
 function AttachmentBadge({ attachment, messageId }: { attachment: Attachment; messageId: string }) {
@@ -40,10 +48,10 @@ function AttachmentBadge({ attachment, messageId }: { attachment: Attachment; me
   );
 }
 
-export function ChatMessage({ message }: ChatMessageProps) {
+export function ChatMessage({ message, onDelete }: ChatMessageProps) {
   const isUser = message.role === "user";
 
-  return (
+  const messageContent = (
     <div
       className={cn(
         "message-appear flex gap-3 p-4",
@@ -73,17 +81,9 @@ export function ChatMessage({ message }: ChatMessageProps) {
           isUser ? "items-end" : "items-start"
         )}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground" data-testid={`text-sender-${message.id}`}>
-            {isUser ? "You" : "WorkMate"}
-          </span>
-          <span className="text-xs text-muted-foreground/60" data-testid={`text-time-${message.id}`}>
-            {new Date(message.createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </span>
-        </div>
+        <span className="text-xs font-medium text-muted-foreground" data-testid={`text-sender-${message.id}`}>
+          {isUser ? "You" : "WorkMate"}
+        </span>
 
         {message.attachments && message.attachments.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-1" data-testid={`container-attachments-${message.id}`}>
@@ -108,6 +108,28 @@ export function ChatMessage({ message }: ChatMessageProps) {
         </div>
       </div>
     </div>
+  );
+
+  if (!onDelete) {
+    return messageContent;
+  }
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        {messageContent}
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem
+          onClick={() => onDelete(message.id)}
+          className="text-destructive focus:text-destructive gap-2"
+          data-testid={`menu-delete-${message.id}`}
+        >
+          <Trash2 className="w-4 h-4" />
+          Delete message
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
