@@ -14,6 +14,7 @@ import {
   MessageSquare,
   ArrowRight,
   RefreshCw,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EmailResponse } from "@shared/schema";
@@ -21,6 +22,7 @@ import type { EmailResponse } from "@shared/schema";
 interface EmailGeneratorProps {
   onGenerate: (context: string, type: string) => Promise<EmailResponse | null>;
   isLoading: boolean;
+  onClose: () => void;
 }
 
 const emailTypes = [
@@ -44,7 +46,7 @@ const emailTypes = [
   },
 ];
 
-export function EmailGenerator({ onGenerate, isLoading }: EmailGeneratorProps) {
+export function EmailGenerator({ onGenerate, isLoading, onClose }: EmailGeneratorProps) {
   const [context, setContext] = useState("");
   const [selectedType, setSelectedType] = useState("daily_report");
   const [generatedEmail, setGeneratedEmail] = useState<EmailResponse | null>(null);
@@ -77,14 +79,24 @@ export function EmailGenerator({ onGenerate, isLoading }: EmailGeneratorProps) {
 
   return (
     <div className="flex flex-col h-full" data-testid="container-email-generator">
-      <div className="flex items-center gap-3 p-4 border-b border-border bg-background/50 backdrop-blur-sm" data-testid="header-email-generator">
-        <Mail className="w-5 h-5 text-primary" />
-        <div className="flex flex-col">
-          <h1 className="font-semibold" data-testid="text-email-title">Daily Report Email Generator</h1>
-          <p className="text-xs text-muted-foreground" data-testid="text-email-description">
-            Share your work context and get a professional email ready to copy
-          </p>
+      <div className="flex items-center justify-between gap-3 p-4 border-b border-border bg-background/50 backdrop-blur-sm" data-testid="header-email-generator">
+        <div className="flex items-center gap-3">
+          <Mail className="w-5 h-5 text-primary" />
+          <div className="flex flex-col">
+            <h1 className="font-semibold" data-testid="text-email-title">Daily Report Email Generator</h1>
+            <p className="text-xs text-muted-foreground" data-testid="text-email-description">
+              Share your work context and get a professional email ready to copy
+            </p>
+          </div>
         </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={onClose}
+          data-testid="button-close-email"
+        >
+          <X className="w-4 h-4" />
+        </Button>
       </div>
 
       <ScrollArea className="flex-1 p-4">

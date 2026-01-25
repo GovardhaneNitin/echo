@@ -3,7 +3,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarGroupContent,
@@ -18,7 +17,7 @@ import {
   MessageSquare,
   Plus,
   Mail,
-  Terminal,
+  Briefcase,
   Trash2,
   Edit3,
   MoreVertical,
@@ -117,16 +116,11 @@ export function AppSidebar({
         <SidebarHeader className="p-4 border-b border-sidebar-border" data-testid="header-sidebar">
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10 glow-primary">
-              <Terminal className="w-5 h-5 text-primary" />
+              <Briefcase className="w-5 h-5 text-primary" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-lg font-semibold tracking-tight text-sidebar-foreground" data-testid="text-app-name">
-                WorkMate
-              </span>
-              <span className="text-xs text-muted-foreground" data-testid="text-app-tagline">
-                // your work assistant
-              </span>
-            </div>
+            <span className="text-lg font-semibold tracking-tight text-sidebar-foreground" data-testid="text-app-name">
+              WorkMate
+            </span>
           </div>
         </SidebarHeader>
 
@@ -244,14 +238,6 @@ export function AppSidebar({
           </ScrollArea>
         </SidebarContent>
 
-        <SidebarFooter className="p-4 border-t border-sidebar-border" data-testid="footer-sidebar">
-          <div className="flex items-center gap-2 px-2 py-1 rounded-md bg-sidebar-accent/50" data-testid="status-connection">
-            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-xs text-muted-foreground" data-testid="text-connection-status">
-              Gemini connected
-            </span>
-          </div>
-        </SidebarFooter>
       </Sidebar>
 
       {/* Create Session Dialog */}

@@ -186,6 +186,10 @@ export default function Home() {
     setActiveSessionId(null);
   }, []);
 
+  const handleCloseEmail = useCallback(() => {
+    setIsEmailMode(false);
+  }, []);
+
   const handleSendMessage = useCallback(
     (content: string, attachments?: Attachment[]) => {
       if (!activeSessionId) return;
@@ -241,6 +245,7 @@ export default function Home() {
               <EmailGenerator
                 onGenerate={handleGenerateEmail}
                 isLoading={generateEmailMutation.isPending}
+                onClose={handleCloseEmail}
               />
             ) : (
               <ChatView
