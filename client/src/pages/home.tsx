@@ -31,6 +31,7 @@ export default function Home() {
   const [isEmailMode, setIsEmailMode] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState<MessageResponse | null>(null);
 
   // Ensure default session exists
   const { data: session, isLoading: sessionLoading } = useQuery<SessionResponse>({
@@ -84,9 +85,11 @@ export default function Home() {
       queryClient.invalidateQueries({
         queryKey: ["/api/sessions", DEFAULT_SESSION_ID, "messages"],
       });
+      setPendingMessage(null);
       setIsTyping(false);
     },
     onError: () => {
+      setPendingMessage(null);
       setIsTyping(false);
       toast({
         title: "Failed to send message",
@@ -142,7 +145,19 @@ export default function Home() {
   const handleSendMessage = useCallback(
     (content: string, attachments?: Attachment[]) => {
       if (!sessionReady) return;
+      
+      // Create optimistic message to show immediately
+      const optimisticMessage: MessageResponse = {
+        id: `pending-${Date.now()}`,
+        sessionId: DEFAULT_SESSION_ID,
+        role: "user",
+        content,
+        attachments: attachments || null,
+        createdAt: new Date().toISOString(),
+      };
+      setPendingMessage(optimisticMessage);
       setIsTyping(true);
+      
       sendMessageMutation.mutate({
         sessionId: DEFAULT_SESSION_ID,
         content,
@@ -227,7 +242,7 @@ export default function Home() {
           />
         ) : (
           <ChatView
-            messages={messages}
+            messages={pendingMessage ? [...messages, pendingMessage] : messages}
             isLoading={isLoading || messagesLoading}
             isTyping={isTyping}
             onSendMessage={handleSendMessage}
