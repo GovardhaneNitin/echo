@@ -51,7 +51,8 @@ app.use((req, res, next) => {
       const contentLength = Number(res.getHeader("content-length") || 0);
 
       if (capturedJsonResponse) {
-        if (contentLength > 10240) { // 10KB limit
+        if (contentLength > 10240) {
+          // 10KB limit
           logLine += " :: [Response Body too large to log]";
         } else {
           logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
@@ -100,7 +101,6 @@ app.use((req, res, next) => {
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
     },
     () => {
       log(`serving on port ${port}`);
