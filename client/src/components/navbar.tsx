@@ -64,7 +64,7 @@ export function Navbar({
       data-testid="header-navbar"
     >
       <div className="flex items-center gap-3">
-        <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary via-purple-500 to-purple-700 shadow-lg shadow-primary/30">
+        <div className="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 via-purple-500 to-indigo-600 shadow-lg shadow-purple-500/50">
           <svg
             width="22"
             height="22"
@@ -72,42 +72,71 @@ export function Navbar({
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
           >
+            {/* Laptop screen */}
             <rect
-              x="2"
+              x="3"
               y="4"
-              width="20"
-              height="13"
+              width="18"
+              height="12"
               rx="2"
               stroke="white"
               strokeWidth="1.5"
               fill="none"
             />
+            {/* Code lines on screen */}
+            <path
+              d="M6 7h5"
+              stroke="white"
+              strokeWidth="1"
+              strokeLinecap="round"
+              strokeOpacity="0.8"
+            />
+            <path
+              d="M6 10h7"
+              stroke="white"
+              strokeWidth="1"
+              strokeLinecap="round"
+              strokeOpacity="0.6"
+            />
+            <path
+              d="M6 13h4"
+              stroke="white"
+              strokeWidth="1"
+              strokeLinecap="round"
+              strokeOpacity="0.8"
+            />
+            {/* Cursor blink */}
             <rect
-              x="4"
-              y="6"
-              width="16"
-              height="9"
-              rx="1"
+              x="11"
+              y="12"
+              width="1.5"
+              height="2"
+              rx="0.5"
               fill="white"
-              fillOpacity="0.15"
-            />
+              fillOpacity="0.9"
+            >
+              <animate
+                attributeName="opacity"
+                values="1;0;1"
+                dur="1s"
+                repeatCount="indefinite"
+              />
+            </rect>
+            {/* Laptop base */}
             <path
-              d="M7 20h10"
-              stroke="white"
-              strokeWidth="1.5"
-              strokeLinecap="round"
+              d="M2 16.5C2 16.2239 2.22386 16 2.5 16H21.5C21.7761 16 22 16.2239 22 16.5V17C22 17.5523 21.5523 18 21 18H3C2.44772 18 2 17.5523 2 17V16.5Z"
+              fill="white"
+              fillOpacity="0.9"
             />
-            <path
-              d="M9 17v3"
-              stroke="white"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M15 17v3"
-              stroke="white"
-              strokeWidth="1.5"
-              strokeLinecap="round"
+            {/* Touchpad */}
+            <rect
+              x="10"
+              y="16.5"
+              width="4"
+              height="1"
+              rx="0.5"
+              fill="white"
+              fillOpacity="0.3"
             />
           </svg>
         </div>
