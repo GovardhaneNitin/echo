@@ -95,7 +95,7 @@ export class MemStorage implements IStorage {
     if (!messageIds) return [];
 
     const messages: Message[] = [];
-    for (const id of Array.from(messageIds)) {
+    for (const id of messageIds) {
       const msg = this.messages.get(id);
       if (msg) {
         messages.push(msg);
