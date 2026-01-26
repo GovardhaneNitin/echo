@@ -28,10 +28,12 @@ export interface IStorage {
 export class MemStorage implements IStorage {
   private sessions: Map<string, Session>;
   private messages: Map<string, Message>;
+  private messagesBySession: Map<string, Set<string>>;
 
   constructor() {
     this.sessions = new Map();
     this.messages = new Map();
+    this.messagesBySession = new Map();
   }
 
   // Sessions
@@ -89,9 +91,18 @@ export class MemStorage implements IStorage {
 
   // Messages
   async getMessages(sessionId: string): Promise<Message[]> {
-    return Array.from(this.messages.values())
-      .filter((m) => m.sessionId === sessionId)
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    const messageIds = this.messagesBySession.get(sessionId);
+    if (!messageIds) return [];
+
+    const messages: Message[] = [];
+    for (const id of Array.from(messageIds)) {
+      const msg = this.messages.get(id);
+      if (msg) {
+        messages.push(msg);
+      }
+    }
+
+    return messages.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }
 
   async getMessage(id: string): Promise<Message | undefined> {
@@ -110,6 +121,12 @@ export class MemStorage implements IStorage {
     };
     this.messages.set(id, message);
 
+    // Update secondary index
+    if (!this.messagesBySession.has(message.sessionId)) {
+      this.messagesBySession.set(message.sessionId, new Set());
+    }
+    this.messagesBySession.get(message.sessionId)!.add(id);
+
     // Update session's updatedAt
     const session = this.sessions.get(insertMessage.sessionId);
     if (session) {
@@ -121,26 +138,43 @@ export class MemStorage implements IStorage {
   }
 
   async deleteMessage(id: string): Promise<boolean> {
-    const existed = this.messages.has(id);
+    const message = this.messages.get(id);
+    if (!message) return false;
+
+    // Remove from secondary index
+    const sessionMessages = this.messagesBySession.get(message.sessionId);
+    if (sessionMessages) {
+      sessionMessages.delete(id);
+      if (sessionMessages.size === 0) {
+        this.messagesBySession.delete(message.sessionId);
+      }
+    }
+
     this.messages.delete(id);
-    return existed;
+    return true;
   }
 
   async deleteMessagesForSession(sessionId: string): Promise<boolean> {
-    const messagesToDelete = Array.from(this.messages.values())
-      .filter((m) => m.sessionId === sessionId)
-      .map((m) => m.id);
+    const messageIds = this.messagesBySession.get(sessionId);
+    if (!messageIds || messageIds.size === 0) return false;
 
-    for (const id of messagesToDelete) {
+    // Copy to array to avoid modification issues while iterating if we were iterating the Set directly
+    // though here we are just reading from Set and deleting from Map, so it's fine.
+    // But we also want to remove the Set itself.
+    const idsToDelete = Array.from(messageIds);
+
+    for (const id of idsToDelete) {
       this.messages.delete(id);
     }
+    this.messagesBySession.delete(sessionId);
 
-    return messagesToDelete.length > 0;
+    return true;
   }
 
   async clearAllData(): Promise<void> {
     this.sessions.clear();
     this.messages.clear();
+    this.messagesBySession.clear();
   }
 }
 
