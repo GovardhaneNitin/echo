@@ -94,10 +94,15 @@ export class MemStorage implements IStorage {
     const messageIds = this.messagesBySession.get(sessionId);
     if (!messageIds) return [];
 
-    return Array.from(messageIds)
-      .map((id) => this.messages.get(id))
-      .filter((m): m is Message => m !== undefined)
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    const messages: Message[] = [];
+    for (const id of messageIds) {
+      const msg = this.messages.get(id);
+      if (msg) {
+        messages.push(msg);
+      }
+    }
+
+    return messages.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }
 
   async getMessage(id: string): Promise<Message | undefined> {
@@ -116,10 +121,11 @@ export class MemStorage implements IStorage {
     };
     this.messages.set(id, message);
 
-    if (!this.messagesBySession.has(insertMessage.sessionId)) {
-      this.messagesBySession.set(insertMessage.sessionId, new Set());
+    // Update secondary index
+    if (!this.messagesBySession.has(message.sessionId)) {
+      this.messagesBySession.set(message.sessionId, new Set());
     }
-    this.messagesBySession.get(insertMessage.sessionId)!.add(id);
+    this.messagesBySession.get(message.sessionId)!.add(id);
 
     // Update session's updatedAt
     const session = this.sessions.get(insertMessage.sessionId);
@@ -135,8 +141,7 @@ export class MemStorage implements IStorage {
     const message = this.messages.get(id);
     if (!message) return false;
 
-    this.messages.delete(id);
-
+    // Remove from secondary index
     const sessionMessages = this.messagesBySession.get(message.sessionId);
     if (sessionMessages) {
       sessionMessages.delete(id);
@@ -145,14 +150,18 @@ export class MemStorage implements IStorage {
       }
     }
 
+    this.messages.delete(id);
     return true;
   }
 
   async deleteMessagesForSession(sessionId: string): Promise<boolean> {
-    const sessionMessages = this.messagesBySession.get(sessionId);
-    if (!sessionMessages || sessionMessages.size === 0) return false;
+    const messageIds = this.messagesBySession.get(sessionId);
+    if (!messageIds) return false;
 
-    for (const id of sessionMessages) {
+    // Copy to array before deleting the Set from the index
+    const idsToDelete = Array.from(messageIds);
+
+    for (const id of idsToDelete) {
       this.messages.delete(id);
     }
     this.messagesBySession.delete(sessionId);
