@@ -158,9 +158,7 @@ export class MemStorage implements IStorage {
     const messageIds = this.messagesBySession.get(sessionId);
     if (!messageIds || messageIds.size === 0) return false;
 
-    // Copy to array to avoid modification issues while iterating if we were iterating the Set directly
-    // though here we are just reading from Set and deleting from Map, so it's fine.
-    // But we also want to remove the Set itself.
+    // Copy to array before deleting the Set from the index
     const idsToDelete = Array.from(messageIds);
 
     for (const id of idsToDelete) {
