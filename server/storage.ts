@@ -156,7 +156,7 @@ export class MemStorage implements IStorage {
 
   async deleteMessagesForSession(sessionId: string): Promise<boolean> {
     const messageIds = this.messagesBySession.get(sessionId);
-    if (!messageIds || messageIds.size === 0) return false;
+    if (!messageIds) return false;
 
     // Copy to array before deleting the Set from the index
     const idsToDelete = Array.from(messageIds);
