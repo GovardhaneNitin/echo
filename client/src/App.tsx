@@ -20,12 +20,41 @@ function Router() {
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const auth = sessionStorage.getItem("echo_authenticated");
-    if (auth === "true") {
-      setIsAuthenticated(true);
-    }
+    // Verify token on app load
+    const verifyAuth = async () => {
+      const token = localStorage.getItem("echo_token");
+
+      if (!token) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/auth/verify", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const data = await response.json();
+
+        if (data.valid) {
+          setIsAuthenticated(true);
+          sessionStorage.setItem("echo_authenticated", "true");
+        } else {
+          // Token invalid or expired - clear it
+          localStorage.removeItem("echo_token");
+          sessionStorage.removeItem("echo_authenticated");
+        }
+      } catch (err) {
+        console.error("Auth verification failed:", err);
+      }
+
+      setIsLoading(false);
+    };
+
+    verifyAuth();
   }, []);
 
   const handleAuthSuccess = () => {
@@ -37,7 +66,15 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <Toaster />
-          {isAuthenticated ? <Router /> : <PasswordScreen onSuccess={handleAuthSuccess} />}
+          {isLoading ? (
+            <div className="flex items-center justify-center min-h-screen bg-background">
+              <div className="animate-pulse text-primary">Loading...</div>
+            </div>
+          ) : isAuthenticated ? (
+            <Router />
+          ) : (
+            <PasswordScreen onSuccess={handleAuthSuccess} />
+          )}
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

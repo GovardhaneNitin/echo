@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateChatResponse, generateEmail } from "./gemini";
 import { memoryManager } from "./memory";
+import { auth } from "./auth";
 import {
   insertSessionSchema,
   insertMessageSchema,
@@ -15,6 +16,47 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
+  // === Authentication ===
+
+  // Login endpoint
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ error: "Password required" });
+      }
+
+      const isValid = await auth.verifyPassword(password);
+
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid password" });
+      }
+
+      const token = auth.generateToken();
+      log("User authenticated successfully");
+
+      res.json({ token, expiresIn: "7d" });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Authentication failed" });
+    }
+  });
+
+  // Verify token endpoint
+  app.get("/api/auth/verify", (req, res) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ valid: false, error: "No token" });
+    }
+
+    const token = authHeader.split(" ")[1];
+    const result = auth.verifyToken(token);
+
+    res.json(result);
+  });
+
   // === Sessions ===
 
   // Get all sessions
