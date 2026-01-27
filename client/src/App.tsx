@@ -25,7 +25,7 @@ function App() {
   useEffect(() => {
     // Verify token on app load
     const verifyAuth = async () => {
-      const token = localStorage.getItem("echo_token");
+      const token = localStorage.getItem("echo_jwt_token");
 
       if (!token) {
         setIsLoading(false);
@@ -44,7 +44,7 @@ function App() {
           sessionStorage.setItem("echo_authenticated", "true");
         } else {
           // Token invalid or expired - clear it
-          localStorage.removeItem("echo_token");
+          localStorage.removeItem("echo_jwt_token");
           sessionStorage.removeItem("echo_authenticated");
         }
       } catch (err) {

@@ -30,7 +30,7 @@ export function PasswordScreen({ onSuccess }: PasswordScreenProps) {
       if (response.ok) {
         const data = await response.json();
         // Store JWT token
-        localStorage.setItem("echo_token", data.token);
+        localStorage.setItem("echo_jwt_token", data.token);
         sessionStorage.setItem("echo_authenticated", "true");
         onSuccess();
       } else {
