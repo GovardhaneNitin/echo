@@ -59,7 +59,8 @@ Your goal: Be Nitin's ride-or-die work buddy who remembers everything, keeps it 
 export async function generateChatResponse(
   conversationHistory: Array<{ role: string; content: string }>,
   userMessage: string,
-  attachments?: Array<{ name: string; type: string; base64?: string }>
+  attachments?: Array<{ name: string; type: string; base64?: string }>,
+  memoryContext?: string,
 ): Promise<string> {
   try {
     // Build conversation context
@@ -96,18 +97,24 @@ export async function generateChatResponse(
 
     userParts.push({ text: userMessage });
 
+    // Build system prompt with memory context
+    let fullSystemPrompt = ECHO_SYSTEM_PROMPT;
+    if (memoryContext && memoryContext.trim()) {
+      fullSystemPrompt += `\n\n=== PERSISTENT MEMORY (from previous sessions) ===\nThe following is your stored memory from past conversations. Use this to maintain continuity and remember important details about Nitin:\n\n${memoryContext}`;
+    }
+
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       config: {
-        systemInstruction: ECHO_SYSTEM_PROMPT,
+        systemInstruction: fullSystemPrompt,
       },
-      contents: [
-        ...contextMessages,
-        { role: "user", parts: userParts },
-      ],
+      contents: [...contextMessages, { role: "user", parts: userParts }],
     });
 
-    return response.text || "I apologize, but I couldn't generate a response. Please try again.";
+    return (
+      response.text ||
+      "I apologize, but I couldn't generate a response. Please try again."
+    );
   } catch (error) {
     console.error("Gemini API error:", error);
     throw new Error("Failed to generate response from AI");
@@ -140,7 +147,7 @@ Respond with JSON in this exact format:
 
 export async function generateEmail(
   context: string,
-  type: "daily_report" | "reply" | "followup" | "custom"
+  type: "daily_report" | "reply" | "followup" | "custom",
 ): Promise<{ subject: string; body: string }> {
   try {
     let typeInstruction = "";

@@ -1,0 +1,491 @@
+import { promises as fs } from "fs";
+import path from "path";
+
+/**
+ * MemoryManager - Handles persistent memory storage for Echo
+ *
+ * Implements a simplified Clawdbot-style memory system:
+ * - Daily logs: memory/logs/YYYY-MM-DD.md (append-only conversation logs)
+ * - Long-term memory: memory/MEMORY.md (curated facts and preferences)
+ */
+
+const MEMORY_DIR = path.join(process.cwd(), "data", "memory");
+const LOGS_DIR = path.join(MEMORY_DIR, "logs");
+const MEMORY_FILE = path.join(MEMORY_DIR, "MEMORY.md");
+
+// Ensure memory directories exist
+async function ensureDirectories(): Promise<void> {
+  await fs.mkdir(LOGS_DIR, { recursive: true });
+}
+
+// Get today's date in YYYY-MM-DD format
+function getTodayDate(): string {
+  return new Date().toISOString().split("T")[0];
+}
+
+// Get yesterday's date in YYYY-MM-DD format
+function getYesterdayDate(): string {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return yesterday.toISOString().split("T")[0];
+}
+
+// Get current time in HH:MM format
+function getCurrentTime(): string {
+  return new Date().toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+/**
+ * Get the path to a daily log file
+ */
+function getDailyLogPath(date: string): string {
+  return path.join(LOGS_DIR, `${date}.md`);
+}
+
+/**
+ * Read a file safely, returning empty string if it doesn't exist
+ */
+async function safeReadFile(filePath: string): Promise<string> {
+  try {
+    return await fs.readFile(filePath, "utf-8");
+  } catch (error) {
+    return "";
+  }
+}
+
+/**
+ * Append content to a file, creating it if it doesn't exist
+ */
+async function appendToFile(filePath: string, content: string): Promise<void> {
+  await ensureDirectories();
+  await fs.appendFile(filePath, content, "utf-8");
+}
+
+/**
+ * Write content to a file, creating it if it doesn't exist
+ */
+async function writeFile(filePath: string, content: string): Promise<void> {
+  await ensureDirectories();
+  await fs.writeFile(filePath, content, "utf-8");
+}
+
+/**
+ * Check if a file exists
+ */
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ============================================
+// PUBLIC API
+// ============================================
+
+/**
+ * Load memory context for chat
+ * Returns: MEMORY.md + today's log + yesterday's log
+ */
+export async function getMemoryContext(): Promise<string> {
+  await ensureDirectories();
+
+  const parts: string[] = [];
+
+  // Load long-term memory
+  const longTermMemory = await safeReadFile(MEMORY_FILE);
+  if (longTermMemory.trim()) {
+    parts.push("=== LONG-TERM MEMORY ===\n" + longTermMemory);
+  }
+
+  // Load yesterday's log (for continuity)
+  const yesterdayLog = await safeReadFile(getDailyLogPath(getYesterdayDate()));
+  if (yesterdayLog.trim()) {
+    parts.push("=== YESTERDAY'S LOG ===\n" + yesterdayLog);
+  }
+
+  // Load today's log
+  const todayLog = await safeReadFile(getDailyLogPath(getTodayDate()));
+  if (todayLog.trim()) {
+    parts.push("=== TODAY'S LOG ===\n" + todayLog);
+  }
+
+  return parts.join("\n\n");
+}
+
+/**
+ * Append a conversation exchange to today's daily log
+ */
+export async function appendToDailyLog(
+  userMessage: string,
+  assistantMessage: string,
+): Promise<void> {
+  const date = getTodayDate();
+  const time = getCurrentTime();
+  const logPath = getDailyLogPath(date);
+
+  // Check if file exists to add header
+  const exists = await fileExists(logPath);
+
+  let content = "";
+
+  if (!exists) {
+    // Add date header for new file
+    const dateObj = new Date();
+    const formattedDate = dateObj.toLocaleDateString("en-US", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    content += `# ${formattedDate}\n\n`;
+  }
+
+  // Truncate very long messages for the log
+  const maxMsgLength = 500;
+  const truncatedUser =
+    userMessage.length > maxMsgLength
+      ? userMessage.substring(0, maxMsgLength) + "..."
+      : userMessage;
+  const truncatedAssistant =
+    assistantMessage.length > maxMsgLength
+      ? assistantMessage.substring(0, maxMsgLength) + "..."
+      : assistantMessage;
+
+  content += `## ${time}\n`;
+  content += `**Nitin:** ${truncatedUser}\n\n`;
+  content += `**Echo:** ${truncatedAssistant}\n\n---\n\n`;
+
+  await appendToFile(logPath, content);
+}
+
+/**
+ * Add a fact to long-term memory
+ */
+export async function rememberFact(
+  fact: string,
+  category?: string,
+): Promise<void> {
+  const date = getTodayDate();
+  const exists = await fileExists(MEMORY_FILE);
+
+  let content = "";
+
+  if (!exists) {
+    // Initialize memory file with structure
+    content = `# Echo Memory - Nitin
+
+## Identity
+- Name: Nitin
+- Timezone: India (IST)
+
+## Preferences
+- Communication style: Simple, everyday language
+- Wants brutal honesty and roasting when procrastinating
+
+## Important Facts
+`;
+  }
+
+  // Add the new fact with date
+  content += `- [${date}] ${fact}\n`;
+
+  await appendToFile(MEMORY_FILE, content);
+}
+
+/**
+ * Get long-term memory content only
+ */
+export async function getLongTermMemory(): Promise<string> {
+  return await safeReadFile(MEMORY_FILE);
+}
+
+/**
+ * Get today's log content only
+ */
+export async function getTodayLog(): Promise<string> {
+  return await safeReadFile(getDailyLogPath(getTodayDate()));
+}
+
+/**
+ * Initialize memory system (create directories and default files)
+ */
+export async function initializeMemory(): Promise<void> {
+  await ensureDirectories();
+
+  // Create summaries and archive directories
+  await fs.mkdir(path.join(MEMORY_DIR, "summaries"), { recursive: true });
+  await fs.mkdir(path.join(MEMORY_DIR, "archive"), { recursive: true });
+
+  // Create default MEMORY.md if it doesn't exist
+  const exists = await fileExists(MEMORY_FILE);
+  if (!exists) {
+    const defaultMemory = `# Echo Memory - Nitin
+
+## Identity
+- Name: Nitin
+- Timezone: India (IST)
+- Works with Italian colleagues (Rome timezone)
+
+## Preferences
+- Communication style: Simple, everyday language
+- Wants brutal honesty and roasting when procrastinating
+- Uses Echo for work assistance and daily reports
+
+## Important Facts
+
+`;
+    await writeFile(MEMORY_FILE, defaultMemory);
+  }
+}
+
+// ============================================
+// LOG SUMMARIZATION & ARCHIVING
+// ============================================
+
+const SUMMARIES_DIR = path.join(MEMORY_DIR, "summaries");
+const ARCHIVE_DIR = path.join(MEMORY_DIR, "archive");
+
+// Days before a log should be summarized
+const SUMMARIZE_AFTER_DAYS = 7;
+// Days before a log should be archived
+const ARCHIVE_AFTER_DAYS = 30;
+
+/**
+ * Get the age of a log file in days
+ */
+function getLogAgeDays(dateStr: string): number {
+  const logDate = new Date(dateStr);
+  const now = new Date();
+  const diffTime = now.getTime() - logDate.getTime();
+  return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Get week number from date
+ */
+function getWeekNumber(dateStr: string): string {
+  const date = new Date(dateStr);
+  const year = date.getFullYear();
+  const start = new Date(year, 0, 1);
+  const diff = date.getTime() - start.getTime();
+  const oneWeek = 604800000;
+  const weekNum = Math.ceil((diff + start.getDay() * 86400000) / oneWeek);
+  return `${year}-W${weekNum.toString().padStart(2, "0")}`;
+}
+
+/**
+ * List all log files in the logs directory
+ */
+async function listLogFiles(): Promise<string[]> {
+  try {
+    const files = await fs.readdir(LOGS_DIR);
+    return files
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => f.replace(".md", ""))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Summarize a log file using Gemini
+ */
+async function summarizeLogContent(
+  logContent: string,
+  date: string,
+): Promise<string> {
+  // Dynamic import to avoid circular dependency
+  const { GoogleGenAI } = await import("@google/genai");
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+
+  const prompt = `You are summarizing a daily conversation log between Nitin and their AI assistant Echo.
+
+Extract the following from this log:
+1. Key topics discussed
+2. Decisions made
+3. Important facts to remember about Nitin
+4. Any tasks or deadlines mentioned
+
+Be concise. Use bullet points. Only include information that would be useful to remember in the future.
+
+Date: ${date}
+
+LOG CONTENT:
+${logContent}
+
+Respond in this format:
+## ${date}
+
+### Topics
+- [bullet points]
+
+### Decisions
+- [bullet points or "None"]
+
+### Facts to Remember
+- [bullet points or "None"]
+
+### Tasks/Deadlines
+- [bullet points or "None"]`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+    });
+    return response.text || `## ${date}\n\n(Summary generation failed)`;
+  } catch (error) {
+    console.error("Failed to summarize log:", error);
+    return `## ${date}\n\n(Summary generation failed)`;
+  }
+}
+
+/**
+ * Summarize old logs (7+ days old) into weekly summaries
+ */
+export async function summarizeLogs(): Promise<{
+  summarized: number;
+  errors: number;
+}> {
+  const logs = await listLogFiles();
+  const today = getTodayDate();
+  const yesterday = getYesterdayDate();
+
+  let summarized = 0;
+  let errors = 0;
+
+  for (const dateStr of logs) {
+    // Skip today and yesterday (we still need these for context)
+    if (dateStr === today || dateStr === yesterday) continue;
+
+    const age = getLogAgeDays(dateStr);
+    if (age < SUMMARIZE_AFTER_DAYS) continue;
+
+    const logPath = getDailyLogPath(dateStr);
+    const logContent = await safeReadFile(logPath);
+
+    if (!logContent.trim()) {
+      // Delete empty logs
+      await fs.unlink(logPath).catch(() => {});
+      continue;
+    }
+
+    try {
+      // Generate summary
+      const summary = await summarizeLogContent(logContent, dateStr);
+
+      // Append to weekly summary file
+      const weekId = getWeekNumber(dateStr);
+      const summaryPath = path.join(SUMMARIES_DIR, `${weekId}.md`);
+
+      const summaryExists = await fileExists(summaryPath);
+      let fileContent = "";
+
+      if (!summaryExists) {
+        fileContent = `# Weekly Summary: ${weekId}\n\n`;
+      }
+
+      fileContent += summary + "\n\n---\n\n";
+      await appendToFile(summaryPath, fileContent);
+
+      // Delete original log
+      await fs.unlink(logPath);
+      summarized++;
+
+      console.log(`Summarized log: ${dateStr} -> ${weekId}`);
+    } catch (error) {
+      console.error(`Failed to summarize ${dateStr}:`, error);
+      errors++;
+    }
+  }
+
+  return { summarized, errors };
+}
+
+/**
+ * Archive old summaries (30+ days) - compress them
+ */
+export async function archiveSummaries(): Promise<{ archived: number }> {
+  try {
+    const files = await fs.readdir(SUMMARIES_DIR);
+    let archived = 0;
+
+    for (const file of files) {
+      if (!file.endsWith(".md")) continue;
+
+      // Extract week from filename (e.g., 2026-W03.md)
+      const weekMatch = file.match(/(\d{4})-W(\d{2})\.md/);
+      if (!weekMatch) continue;
+
+      const year = parseInt(weekMatch[1]);
+      const week = parseInt(weekMatch[2]);
+
+      // Calculate approximate date of this week
+      const weekDate = new Date(year, 0, 1 + (week - 1) * 7);
+      const age = getLogAgeDays(weekDate.toISOString().split("T")[0]);
+
+      if (age < ARCHIVE_AFTER_DAYS) continue;
+
+      // Move to archive with month-based naming
+      const monthId = `${year}-${(weekDate.getMonth() + 1).toString().padStart(2, "0")}`;
+      const archivePath = path.join(ARCHIVE_DIR, `${monthId}.md`);
+
+      const summaryContent = await safeReadFile(path.join(SUMMARIES_DIR, file));
+      await appendToFile(archivePath, summaryContent);
+      await fs.unlink(path.join(SUMMARIES_DIR, file));
+
+      archived++;
+      console.log(`Archived summary: ${file} -> ${monthId}.md`);
+    }
+
+    return { archived };
+  } catch {
+    return { archived: 0 };
+  }
+}
+
+/**
+ * Run full log maintenance (summarize + archive)
+ */
+export async function runLogMaintenance(): Promise<{
+  summarized: number;
+  archived: number;
+  errors: number;
+}> {
+  console.log("Running log maintenance...");
+
+  const summarizeResult = await summarizeLogs();
+  const archiveResult = await archiveSummaries();
+
+  const result = {
+    summarized: summarizeResult.summarized,
+    archived: archiveResult.archived,
+    errors: summarizeResult.errors,
+  };
+
+  console.log(
+    `Log maintenance complete: ${result.summarized} summarized, ${result.archived} archived, ${result.errors} errors`,
+  );
+
+  return result;
+}
+
+export const memoryManager = {
+  getMemoryContext,
+  appendToDailyLog,
+  rememberFact,
+  getLongTermMemory,
+  getTodayLog,
+  initializeMemory,
+  summarizeLogs,
+  archiveSummaries,
+  runLogMaintenance,
+};

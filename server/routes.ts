@@ -2,12 +2,18 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateChatResponse, generateEmail } from "./gemini";
-import { insertSessionSchema, insertMessageSchema, emailRequestSchema } from "@shared/schema";
+import { memoryManager } from "./memory";
+import {
+  insertSessionSchema,
+  insertMessageSchema,
+  emailRequestSchema,
+} from "@shared/schema";
 import { z } from "zod";
+import { log } from "./index";
 
 export async function registerRoutes(
   httpServer: Server,
-  app: Express
+  app: Express,
 ): Promise<Server> {
   // === Sessions ===
 
@@ -160,6 +166,17 @@ export async function registerRoutes(
         content: m.content,
       }));
 
+      // Load persistent memory context
+      let memoryContext = "";
+      try {
+        memoryContext = await memoryManager.getMemoryContext();
+        if (memoryContext) {
+          log("Loaded memory context for chat");
+        }
+      } catch (err) {
+        console.error("Failed to load memory context:", err);
+      }
+
       // Save user message
       const userMessage = await storage.createMessage({
         sessionId: validatedData.sessionId,
@@ -170,11 +187,27 @@ export async function registerRoutes(
 
       // Get current times for context
       const now = new Date();
-      const indianTime = now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true, weekday: "short", day: "numeric", month: "short" });
-      const italianTime = now.toLocaleString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hour12: false, weekday: "short", day: "numeric", month: "short" });
+      const indianTime = now.toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      });
+      const italianTime = now.toLocaleString("it-IT", {
+        timeZone: "Europe/Rome",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      });
       const timeContext = `[Current time - India: ${indianTime} | Italy: ${italianTime}]`;
 
-      // Generate AI response
+      // Generate AI response with memory context
       const aiResponseText = await generateChatResponse(
         conversationHistory,
         `${timeContext}\n\n${validatedData.content}`,
@@ -182,7 +215,8 @@ export async function registerRoutes(
           name: a.name,
           type: a.type,
           base64: a.base64,
-        }))
+        })),
+        memoryContext,
       );
 
       // Save assistant message
@@ -191,6 +225,13 @@ export async function registerRoutes(
         role: "assistant",
         content: aiResponseText,
       });
+
+      // Save to daily log (async, don't block response)
+      memoryManager
+        .appendToDailyLog(validatedData.content, aiResponseText)
+        .catch((err) => {
+          console.error("Failed to append to daily log:", err);
+        });
 
       res.json({
         userMessage,
@@ -211,19 +252,19 @@ export async function registerRoutes(
   app.post("/api/email/generate", async (req, res) => {
     try {
       const validatedData = emailRequestSchema.parse(req.body);
-      
+
       // Get chat history for context (from default session)
       const chatMessages = await storage.getMessages("default");
       const chatContext = chatMessages
         .slice(-20) // Last 20 messages for context
         .map((m) => `${m.role === "user" ? "Nitin" : "Echo"}: ${m.content}`)
         .join("\n\n");
-      
+
       // Combine user context with chat history
-      const fullContext = chatContext 
+      const fullContext = chatContext
         ? `RECENT CHAT HISTORY (for context about ongoing work):\n${chatContext}\n\n---\n\nUSER'S CURRENT REQUEST:\n${validatedData.context}`
         : validatedData.context;
-      
+
       const email = await generateEmail(fullContext, validatedData.type);
       res.json(email);
     } catch (error) {
@@ -232,6 +273,24 @@ export async function registerRoutes(
       }
       console.error("Error generating email:", error);
       res.status(500).json({ error: "Failed to generate email" });
+    }
+  });
+
+  // === Memory Maintenance ===
+
+  // Trigger log summarization/archiving manually
+  app.post("/api/memory/maintenance", async (req, res) => {
+    try {
+      log("Running manual log maintenance...");
+      const result = await memoryManager.runLogMaintenance();
+      res.json({
+        success: true,
+        message: `Maintenance complete: ${result.summarized} logs summarized, ${result.archived} archived`,
+        ...result,
+      });
+    } catch (error) {
+      console.error("Error running maintenance:", error);
+      res.status(500).json({ error: "Failed to run maintenance" });
     }
   });
 

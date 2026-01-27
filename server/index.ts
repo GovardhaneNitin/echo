@@ -68,6 +68,26 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Initialize memory system
+  const { memoryManager } = await import("./memory");
+  await memoryManager.initializeMemory();
+  log("Memory system initialized");
+
+  // Run log maintenance in background (after 10 sec delay to not block startup)
+  setTimeout(async () => {
+    try {
+      log("Running scheduled log maintenance...");
+      const result = await memoryManager.runLogMaintenance();
+      if (result.summarized > 0 || result.archived > 0) {
+        log(
+          `Maintenance: ${result.summarized} logs summarized, ${result.archived} archived`,
+        );
+      }
+    } catch (err) {
+      console.error("Log maintenance failed:", err);
+    }
+  }, 10000);
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
