@@ -1,7 +1,26 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+// Get auth headers for API requests
+function getAuthHeaders(): Record<string, string> {
+  const token = localStorage.getItem("echo_jwt_token");
+  if (token) {
+    return { Authorization: `Bearer ${token}` };
+  }
+  return {};
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
+    // If token expired or unauthorized, clear token and reload
+    if (res.status === 401) {
+      const data = await res.json().catch(() => ({}));
+      if (data.expired) {
+        localStorage.removeItem("echo_jwt_token");
+        sessionStorage.removeItem("echo_authenticated");
+        window.location.reload();
+        return;
+      }
+    }
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
   }
@@ -14,7 +33,10 @@ export async function apiRequest(
 ): Promise<Response> {
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: {
+      ...(data ? { "Content-Type": "application/json" } : {}),
+      ...getAuthHeaders(),
+    },
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -31,6 +53,7 @@ export const getQueryFn: <T>(options: {
   async ({ queryKey }) => {
     const res = await fetch(queryKey.join("/") as string, {
       credentials: "include",
+      headers: getAuthHeaders(),
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

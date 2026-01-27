@@ -31,12 +31,15 @@ export default function Home() {
   const [isEmailMode, setIsEmailMode] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
-  const [pendingMessage, setPendingMessage] = useState<MessageResponse | null>(null);
+  const [pendingMessage, setPendingMessage] = useState<MessageResponse | null>(
+    null,
+  );
 
   // Ensure default session exists
-  const { data: session, isLoading: sessionLoading } = useQuery<SessionResponse>({
-    queryKey: ["/api/sessions", DEFAULT_SESSION_ID],
-  });
+  const { data: session, isLoading: sessionLoading } =
+    useQuery<SessionResponse>({
+      queryKey: ["/api/sessions", DEFAULT_SESSION_ID],
+    });
 
   // Create default session if it doesn't exist
   const createSessionMutation = useMutation({
@@ -44,12 +47,15 @@ export default function Home() {
       const response = await apiRequest("POST", "/api/sessions", {
         id: DEFAULT_SESSION_ID,
         name: "Echo Chat",
-        description: "Your personal work assistant - I remember everything we discuss",
+        description:
+          "Your personal work assistant - I remember everything we discuss",
       });
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/sessions", DEFAULT_SESSION_ID] });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions", DEFAULT_SESSION_ID],
+      });
       setSessionReady(true);
     },
   });
@@ -66,7 +72,9 @@ export default function Home() {
   }, [session, sessionLoading]);
 
   // Fetch messages for the default session
-  const { data: messages = [], isLoading: messagesLoading } = useQuery<MessageResponse[]>({
+  const { data: messages = [], isLoading: messagesLoading } = useQuery<
+    MessageResponse[]
+  >({
     queryKey: ["/api/sessions", DEFAULT_SESSION_ID, "messages"],
     enabled: sessionReady,
   });
@@ -145,7 +153,7 @@ export default function Home() {
   const handleSendMessage = useCallback(
     (content: string, attachments?: Attachment[]) => {
       if (!sessionReady) return;
-      
+
       // Create optimistic message to show immediately
       const optimisticMessage: MessageResponse = {
         id: `pending-${Date.now()}`,
@@ -157,33 +165,36 @@ export default function Home() {
       };
       setPendingMessage(optimisticMessage);
       setIsTyping(true);
-      
+
       sendMessageMutation.mutate({
         sessionId: DEFAULT_SESSION_ID,
         content,
         attachments,
       });
     },
-    [sessionReady, sendMessageMutation]
+    [sessionReady, sendMessageMutation],
   );
 
   const handleGenerateEmail = useCallback(
     async (context: string, type: string): Promise<EmailResponse | null> => {
       try {
-        const result = await generateEmailMutation.mutateAsync({ context, type });
+        const result = await generateEmailMutation.mutateAsync({
+          context,
+          type,
+        });
         return result;
       } catch {
         return null;
       }
     },
-    [generateEmailMutation]
+    [generateEmailMutation],
   );
 
   const handleDeleteMessage = useCallback(
     (messageId: string) => {
       deleteMessageMutation.mutate(messageId);
     },
-    [deleteMessageMutation]
+    [deleteMessageMutation],
   );
 
   // Clear all data mutation (complete reset)
@@ -229,7 +240,9 @@ export default function Home() {
         onToggleEmailMode={handleToggleEmailMode}
         onClearChat={handleClearChat}
         onLock={() => {
+          // Clear both session and JWT token (proper logout)
           sessionStorage.removeItem("echo_authenticated");
+          localStorage.removeItem("echo_jwt_token");
           window.location.reload();
         }}
       />

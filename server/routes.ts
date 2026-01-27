@@ -1,5 +1,6 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
 import { generateChatResponse, generateEmail } from "./gemini";
 import { memoryManager } from "./memory";
@@ -12,14 +13,63 @@ import {
 import { z } from "zod";
 import { log } from "./index";
 
+// Rate limiting - prevents API abuse
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // 100 requests per 15 min per IP
+  message: { error: "Too many requests, slow down!" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Stricter rate limit for login (prevent brute force)
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // Only 5 login attempts per 15 min
+  message: { error: "Too many login attempts, try again later" },
+});
+
+// Auth middleware for protected routes
+const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+
+  const token = authHeader.split(" ")[1];
+  const result = auth.verifyToken(token);
+
+  if (!result.valid) {
+    if (result.expired) {
+      return res.status(401).json({ error: "Token expired", expired: true });
+    }
+    return res.status(401).json({ error: "Invalid token" });
+  }
+
+  next();
+};
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
+  // Apply rate limiting to all API routes
+  app.use("/api/", apiLimiter);
+
+  // === Health Check (for Railway/monitoring) ===
+  app.get("/api/health", (req, res) => {
+    res.json({
+      status: "ok",
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+    });
+  });
+
   // === Authentication ===
 
-  // Login endpoint
-  app.post("/api/auth/login", async (req, res) => {
+  // Login endpoint (with stricter rate limiting)
+  app.post("/api/auth/login", loginLimiter, async (req, res) => {
     try {
       const { password } = req.body;
 
@@ -57,10 +107,10 @@ export async function registerRoutes(
     res.json(result);
   });
 
-  // === Sessions ===
+  // === Sessions (Protected) ===
 
   // Get all sessions
-  app.get("/api/sessions", async (req, res) => {
+  app.get("/api/sessions", requireAuth, async (req, res) => {
     try {
       const sessions = await storage.getSessions();
       res.json(sessions);
@@ -71,7 +121,7 @@ export async function registerRoutes(
   });
 
   // Get single session
-  app.get("/api/sessions/:id", async (req, res) => {
+  app.get("/api/sessions/:id", requireAuth, async (req, res) => {
     try {
       const session = await storage.getSession(req.params.id);
       if (!session) {
@@ -85,7 +135,7 @@ export async function registerRoutes(
   });
 
   // Create session
-  app.post("/api/sessions", async (req, res) => {
+  app.post("/api/sessions", requireAuth, async (req, res) => {
     try {
       const validatedData = insertSessionSchema.parse(req.body);
       const session = await storage.createSession(validatedData);
@@ -100,7 +150,7 @@ export async function registerRoutes(
   });
 
   // Update session
-  app.patch("/api/sessions/:id", async (req, res) => {
+  app.patch("/api/sessions/:id", requireAuth, async (req, res) => {
     try {
       const updateSchema = insertSessionSchema.partial();
       const validatedData = updateSchema.parse(req.body);
@@ -119,7 +169,7 @@ export async function registerRoutes(
   });
 
   // Delete session
-  app.delete("/api/sessions/:id", async (req, res) => {
+  app.delete("/api/sessions/:id", requireAuth, async (req, res) => {
     try {
       const deleted = await storage.deleteSession(req.params.id);
       if (!deleted) {
@@ -132,21 +182,25 @@ export async function registerRoutes(
     }
   });
 
-  // === Messages ===
+  // === Messages (Protected) ===
 
   // Get messages for a session
-  app.get("/api/sessions/:sessionId/messages", async (req, res) => {
-    try {
-      const messages = await storage.getMessages(req.params.sessionId);
-      res.json(messages);
-    } catch (error) {
-      console.error("Error fetching messages:", error);
-      res.status(500).json({ error: "Failed to fetch messages" });
-    }
-  });
+  app.get(
+    "/api/sessions/:sessionId/messages",
+    requireAuth,
+    async (req, res) => {
+      try {
+        const messages = await storage.getMessages(req.params.sessionId);
+        res.json(messages);
+      } catch (error) {
+        console.error("Error fetching messages:", error);
+        res.status(500).json({ error: "Failed to fetch messages" });
+      }
+    },
+  );
 
   // Delete a single message
-  app.delete("/api/messages/:id", async (req, res) => {
+  app.delete("/api/messages/:id", requireAuth, async (req, res) => {
     try {
       const deleted = await storage.deleteMessage(req.params.id);
       if (!deleted) {
@@ -160,18 +214,22 @@ export async function registerRoutes(
   });
 
   // Delete all messages for a session (clear chat)
-  app.delete("/api/sessions/:sessionId/messages", async (req, res) => {
-    try {
-      await storage.deleteMessagesForSession(req.params.sessionId);
-      res.status(204).send();
-    } catch (error) {
-      console.error("Error clearing messages:", error);
-      res.status(500).json({ error: "Failed to clear messages" });
-    }
-  });
+  app.delete(
+    "/api/sessions/:sessionId/messages",
+    requireAuth,
+    async (req, res) => {
+      try {
+        await storage.deleteMessagesForSession(req.params.sessionId);
+        res.status(204).send();
+      } catch (error) {
+        console.error("Error clearing messages:", error);
+        res.status(500).json({ error: "Failed to clear messages" });
+      }
+    },
+  );
 
   // Clear all data (complete reset)
-  app.delete("/api/clear-all", async (req, res) => {
+  app.delete("/api/clear-all", requireAuth, async (req, res) => {
     try {
       await storage.clearAllData();
       res.status(204).send();
@@ -181,10 +239,10 @@ export async function registerRoutes(
     }
   });
 
-  // === Chat ===
+  // === Chat (Protected) ===
 
   // Send a message and get AI response
-  app.post("/api/chat", async (req, res) => {
+  app.post("/api/chat", requireAuth, async (req, res) => {
     try {
       // Validate using insertMessageSchema extended for chat
       const chatSchema = insertMessageSchema.pick({
@@ -291,7 +349,7 @@ export async function registerRoutes(
   // === Email Generation ===
 
   // Generate professional email (with chat context)
-  app.post("/api/email/generate", async (req, res) => {
+  app.post("/api/email/generate", requireAuth, async (req, res) => {
     try {
       const validatedData = emailRequestSchema.parse(req.body);
 
@@ -321,7 +379,7 @@ export async function registerRoutes(
   // === Memory Maintenance ===
 
   // Trigger log summarization/archiving manually
-  app.post("/api/memory/maintenance", async (req, res) => {
+  app.post("/api/memory/maintenance", requireAuth, async (req, res) => {
     try {
       log("Running manual log maintenance...");
       const result = await memoryManager.runLogMaintenance();
