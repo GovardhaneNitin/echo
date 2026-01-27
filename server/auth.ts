@@ -4,34 +4,40 @@ import type { Request, Response, NextFunction } from "express";
 
 /**
  * Authentication service using JWT tokens and bcrypt password hashing
+ *
+ * Required environment variables:
+ * - ECHO_PASSWORD: The password for authentication (required!)
+ * - JWT_SECRET: Secret for signing tokens (optional, auto-generated if not set)
  */
 
-// JWT secret - use environment variable in production
-const JWT_SECRET =
-  process.env.JWT_SECRET || "echo-secret-key-change-in-production";
+// JWT secret - auto-generated if not provided
+const JWT_SECRET = process.env.JWT_SECRET || generateRandomSecret();
 const JWT_EXPIRES_IN = "7d"; // Token expires in 7 days
 
-// Password hash - stored in environment variable
-// Default hash is for password "2082" (for backwards compatibility)
-// Generate new hash with: await bcrypt.hash("your-password", 10)
-const PASSWORD_HASH =
-  process.env.PASSWORD_HASH ||
-  "$2a$10$rKzxC3Xj8.xJZqF0WJqHxOZJqx8x8x8x8x8x8x8x8x8x8x8x8x8x";
+// Generate a random secret if not provided (not ideal for production)
+function generateRandomSecret(): string {
+  return require("crypto").randomBytes(32).toString("hex");
+}
 
-// Fallback to plain password check if no hash set (backwards compat)
-const FALLBACK_PASSWORD = process.env.ECHO_PASSWORD || "2082";
+// Get password from environment (required!)
+function getPassword(): string {
+  const password = process.env.ECHO_PASSWORD;
+  if (!password) {
+    console.error("⚠️  ECHO_PASSWORD not set in environment!");
+    console.error("   Add ECHO_PASSWORD=your-password to your .env file");
+    // Return empty string to prevent crashes, but auth will fail
+    return "";
+  }
+  return password;
+}
 
 /**
- * Verify password against stored hash
+ * Verify password against environment variable
  */
 export async function verifyPassword(password: string): Promise<boolean> {
-  // If custom hash is set, use bcrypt comparison
-  if (process.env.PASSWORD_HASH) {
-    return await bcrypt.compare(password, process.env.PASSWORD_HASH);
-  }
-
-  // Fallback: direct comparison for backwards compatibility
-  return password === FALLBACK_PASSWORD;
+  const correctPassword = getPassword();
+  if (!correctPassword) return false;
+  return password === correctPassword;
 }
 
 /**
