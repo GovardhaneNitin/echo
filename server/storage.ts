@@ -11,7 +11,10 @@ export interface IStorage {
   getSessions(): Promise<Session[]>;
   getSession(id: string): Promise<Session | undefined>;
   createSession(session: InsertSession): Promise<Session>;
-  updateSession(id: string, updates: Partial<InsertSession>): Promise<Session | undefined>;
+  updateSession(
+    id: string,
+    updates: Partial<InsertSession>,
+  ): Promise<Session | undefined>;
   deleteSession(id: string): Promise<boolean>;
 
   // Messages
@@ -39,7 +42,8 @@ export class MemStorage implements IStorage {
   // Sessions
   async getSessions(): Promise<Session[]> {
     return Array.from(this.sessions.values()).sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
     );
   }
 
@@ -67,7 +71,7 @@ export class MemStorage implements IStorage {
 
   async updateSession(
     id: string,
-    updates: Partial<InsertSession>
+    updates: Partial<InsertSession>,
   ): Promise<Session | undefined> {
     const session = this.sessions.get(id);
     if (!session) return undefined;
@@ -102,7 +106,10 @@ export class MemStorage implements IStorage {
       }
     }
 
-    return messages.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    return messages.sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
   }
 
   async getMessage(id: string): Promise<Message | undefined> {
@@ -176,4 +183,9 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Use SQLite storage for persistence (survives server restarts)
+import { SQLiteStorage } from "./sqlite-storage";
+export const storage = new SQLiteStorage();
+
+// Keep MemStorage available for testing if needed
+// export const storage = new MemStorage();
