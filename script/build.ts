@@ -1,6 +1,8 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
-import { rm, readFile } from "fs/promises";
+import { rm, readFile, copyFile, mkdir } from "fs/promises";
+import { existsSync } from "fs";
+import path from "path";
 
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times
@@ -46,6 +48,23 @@ async function buildAll() {
     external: externals,
     logLevel: "info",
   });
+
+  // Copy sql.js WASM file to dist folder
+  console.log("copying sql-wasm.wasm...");
+  const wasmSource = path.join(
+    "node_modules",
+    "sql.js",
+    "dist",
+    "sql-wasm.wasm",
+  );
+  const wasmDest = path.join("dist", "sql-wasm.wasm");
+
+  if (existsSync(wasmSource)) {
+    await copyFile(wasmSource, wasmDest);
+    console.log("sql-wasm.wasm copied successfully");
+  } else {
+    console.error("WARNING: sql-wasm.wasm not found at", wasmSource);
+  }
 }
 
 buildAll().catch((err) => {
