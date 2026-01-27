@@ -1,43 +1,36 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Users table
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
-});
+/**
+ * Echo Schema Definitions
+ *
+ * These schemas define types for validation and type safety.
+ * We use sql.js for SQLite storage (see server/sqlite-storage.ts)
+ */
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
+// ==========================================
+// SESSIONS
+// ==========================================
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
-
-// Sessions table
-export const sessions = pgTable("sessions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  description: text("description"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
-export const insertSessionSchema = createInsertSchema(sessions).omit({
-  createdAt: true,
-  updatedAt: true,
-}).extend({
+export const insertSessionSchema = z.object({
   id: z.string().optional(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
 });
 
 export type InsertSession = z.infer<typeof insertSessionSchema>;
-export type Session = typeof sessions.$inferSelect;
 
-// Attachment schema (used as JSON within messages)
+export interface Session {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// ==========================================
+// ATTACHMENTS
+// ==========================================
+
 export const attachmentSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -49,28 +42,32 @@ export const attachmentSchema = z.object({
 
 export type Attachment = z.infer<typeof attachmentSchema>;
 
-// Messages table
-export const messages = pgTable("messages", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  sessionId: varchar("session_id").notNull(),
-  role: text("role").notNull().$type<"user" | "assistant">(),
-  content: text("content").notNull(),
-  attachments: jsonb("attachments").$type<Attachment[]>(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+// ==========================================
+// MESSAGES
+// ==========================================
 
-export const insertMessageSchema = createInsertSchema(messages).omit({
-  id: true,
-  createdAt: true,
-}).extend({
+export const insertMessageSchema = z.object({
+  sessionId: z.string(),
   role: z.enum(["user", "assistant"]),
+  content: z.string(),
   attachments: z.array(attachmentSchema).optional(),
 });
 
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
-export type Message = typeof messages.$inferSelect;
 
-// Email generation schemas
+export interface Message {
+  id: string;
+  sessionId: string;
+  role: "user" | "assistant";
+  content: string;
+  attachments: Attachment[] | null;
+  createdAt: Date;
+}
+
+// ==========================================
+// EMAIL GENERATION
+// ==========================================
+
 export const emailRequestSchema = z.object({
   context: z.string().min(1, "Work context is required"),
   type: z.enum(["daily_report", "reply", "followup", "custom"]),
