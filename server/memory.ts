@@ -478,14 +478,190 @@ export async function runLogMaintenance(): Promise<{
   return result;
 }
 
+/**
+ * Update long-term memory content
+ */
+export async function updateMemory(content: string): Promise<void> {
+  await ensureDirectories();
+  await writeFile(MEMORY_FILE, content);
+}
+
+/**
+ * Clear all logs, summaries, and archives (keeps MEMORY.md intact)
+ */
+export async function clearAllLogs(): Promise<{
+  logsDeleted: number;
+  summariesDeleted: number;
+  archivesDeleted: number;
+}> {
+  let logsDeleted = 0;
+  let summariesDeleted = 0;
+  let archivesDeleted = 0;
+
+  const deleteOrTruncate = async (filePath: string): Promise<boolean> => {
+    try {
+      console.log(`[ClearAll] Attempting to delete: ${filePath}`);
+      await fs.unlink(filePath);
+      console.log(`[ClearAll] Deleted: ${filePath}`);
+      return true;
+    } catch (err: any) {
+      console.warn(
+        `[ClearAll] Delete failed for ${filePath}: ${err.message}. Trying truncate...`,
+      );
+      // If deletion fails (e.g. file locked on Windows), try to empty it using file handle
+      try {
+        const handle = await fs.open(filePath, "w");
+        await handle.truncate(0);
+        await handle.close();
+        console.log(`[ClearAll] Truncated: ${filePath}`);
+        return true;
+      } catch (truncErr: any) {
+        console.error(
+          `[ClearAll] Failed to truncate ${filePath}:`,
+          truncErr.message,
+        );
+        return false;
+      }
+    }
+  };
+
+  // Clear logs directory
+  try {
+    const logFiles = await fs.readdir(LOGS_DIR);
+    for (const file of logFiles) {
+      if (file.endsWith(".md")) {
+        if (await deleteOrTruncate(path.join(LOGS_DIR, file))) {
+          logsDeleted++;
+        }
+      }
+    }
+  } catch (err) {
+    // Directory might not exist
+  }
+
+  // Clear summaries directory
+  try {
+    const summaryFiles = await fs.readdir(SUMMARIES_DIR);
+    for (const file of summaryFiles) {
+      if (file.endsWith(".md")) {
+        if (await deleteOrTruncate(path.join(SUMMARIES_DIR, file))) {
+          summariesDeleted++;
+        }
+      }
+    }
+  } catch (err) {
+    // Directory might not exist
+  }
+
+  // Clear archive directory
+  try {
+    const archiveFiles = await fs.readdir(ARCHIVE_DIR);
+    for (const file of archiveFiles) {
+      if (file.endsWith(".md")) {
+        if (await deleteOrTruncate(path.join(ARCHIVE_DIR, file))) {
+          archivesDeleted++;
+        }
+      }
+    }
+  } catch (err) {
+    // Directory might not exist
+  }
+
+  console.log(
+    `Cleared: ${logsDeleted} logs, ${summariesDeleted} summaries, ${archivesDeleted} archives`,
+  );
+
+  return { logsDeleted, summariesDeleted, archivesDeleted };
+}
+
+// ============================================
+// DAILY MEMORY EXTRACTION (runs at 6 AM)
+// ============================================
+
+import { extractMemoryFactsFromDailyLog } from "./gemini";
+
+/**
+ * Run daily memory extraction - analyzes yesterday's log and extracts important facts
+ * Should be called once daily at 6 AM
+ */
+export async function runDailyMemoryExtraction(): Promise<{
+  factsExtracted: number;
+  date: string;
+}> {
+  const yesterday = getYesterdayDate();
+  console.log(`[Memory] Running daily extraction for ${yesterday}...`);
+
+  try {
+    // Get yesterday's log
+    const logPath = path.join(LOGS_DIR, `${yesterday}.md`);
+    let dailyLog = "";
+
+    try {
+      dailyLog = await fs.readFile(logPath, "utf-8");
+    } catch (err) {
+      console.log(
+        `[Memory] No log found for ${yesterday}, skipping extraction`,
+      );
+      return { factsExtracted: 0, date: yesterday };
+    }
+
+    if (!dailyLog || dailyLog.trim().length < 50) {
+      console.log(`[Memory] Log for ${yesterday} is too short, skipping`);
+      return { factsExtracted: 0, date: yesterday };
+    }
+
+    // Get existing memory to avoid duplicates
+    const existingMemory = await getLongTermMemory();
+
+    // Extract facts using AI
+    const newFacts = await extractMemoryFactsFromDailyLog(
+      dailyLog,
+      existingMemory,
+      yesterday,
+    );
+
+    if (newFacts.length > 0) {
+      // Format date nicely
+      const dateObj = new Date(yesterday);
+      const formattedDate = dateObj.toLocaleDateString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+
+      // Append new facts to memory with date header
+      const factsSection = `\n\n## Learned on ${formattedDate}\n${newFacts.join("\n")}`;
+      await updateMemory(existingMemory + factsSection);
+
+      console.log(
+        `[Memory] Extracted ${newFacts.length} facts from ${yesterday}:`,
+      );
+      newFacts.forEach((fact) => console.log(`  ${fact}`));
+    } else {
+      console.log(
+        `[Memory] No important facts found in ${yesterday}'s conversations`,
+      );
+    }
+
+    return { factsExtracted: newFacts.length, date: yesterday };
+  } catch (error) {
+    console.error("[Memory] Daily extraction failed:", error);
+    return { factsExtracted: 0, date: yesterday };
+  }
+}
+
 export const memoryManager = {
   getMemoryContext,
   appendToDailyLog,
   rememberFact,
   getLongTermMemory,
+  updateMemory,
   getTodayLog,
   initializeMemory,
   summarizeLogs,
   archiveSummaries,
   runLogMaintenance,
+  clearAllLogs,
+  runDailyMemoryExtraction,
 };

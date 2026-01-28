@@ -88,6 +88,52 @@ app.use((req, res, next) => {
     }
   }, 10000);
 
+  // Schedule daily memory extraction at 6 AM IST
+  const scheduleMemoryExtraction = () => {
+    const now = new Date();
+    // Convert to IST (UTC+5:30)
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffset);
+
+    // Calculate next 6 AM IST
+    let next6AM = new Date(istNow);
+    next6AM.setHours(6, 0, 0, 0);
+
+    // If it's already past 6 AM, schedule for tomorrow
+    if (istNow >= next6AM) {
+      next6AM.setDate(next6AM.getDate() + 1);
+    }
+
+    // Convert back to local time for setTimeout
+    const msUntil6AM = next6AM.getTime() - istNow.getTime();
+
+    log(
+      `Memory extraction scheduled for 6 AM IST (in ${Math.round(msUntil6AM / 1000 / 60)} minutes)`,
+    );
+
+    setTimeout(async () => {
+      try {
+        log("Running scheduled memory extraction (6 AM)...");
+        const result = await memoryManager.runDailyMemoryExtraction();
+        if (result.factsExtracted > 0) {
+          log(
+            `Memory extraction: ${result.factsExtracted} facts learned from ${result.date}`,
+          );
+        } else {
+          log(`Memory extraction: No new facts from ${result.date}`);
+        }
+      } catch (err) {
+        console.error("Memory extraction failed:", err);
+      }
+
+      // Schedule the next one
+      scheduleMemoryExtraction();
+    }, msUntil6AM);
+  };
+
+  // Start the schedule
+  scheduleMemoryExtraction();
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

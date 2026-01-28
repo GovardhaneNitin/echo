@@ -2,7 +2,12 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
-import { generateChatResponse, generateEmail } from "./gemini";
+import {
+  generateChatResponse,
+  generateEmail,
+  detectForgetCommand,
+  removeMemoryFact,
+} from "./gemini";
 import { memoryManager } from "./memory";
 import { auth } from "./auth";
 import {
@@ -25,7 +30,7 @@ const apiLimiter = rateLimit({
 // Stricter rate limit for login (prevent brute force)
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Only 5 login attempts per 15 min
+  max: 100, // Increased for testing
   message: { error: "Too many login attempts, try again later" },
 });
 
@@ -228,11 +233,23 @@ export async function registerRoutes(
     },
   );
 
-  // Clear all data (complete reset)
+  // Clear all data (complete reset - database + logs)
   app.delete("/api/clear-all", requireAuth, async (req, res) => {
     try {
+      // Clear database (messages and sessions)
       await storage.clearAllData();
-      res.status(204).send();
+
+      // Clear logs, summaries, and archives (keeps MEMORY.md)
+      const logResult = await memoryManager.clearAllLogs();
+
+      log(
+        `Cleared all data: DB reset + ${logResult.logsDeleted} logs, ${logResult.summariesDeleted} summaries, ${logResult.archivesDeleted} archives`,
+      );
+
+      res.json({
+        success: true,
+        ...logResult,
+      });
     } catch (error) {
       console.error("Error clearing all data:", error);
       res.status(500).json({ error: "Failed to clear all data" });
@@ -333,6 +350,29 @@ export async function registerRoutes(
           console.error("Failed to append to daily log:", err);
         });
 
+      // === MEMORY OPERATIONS ===
+      // Only handle "forget" commands instantly - extraction runs daily at 6 AM
+      const shouldForget = detectForgetCommand(validatedData.content);
+
+      if (shouldForget) {
+        // Run forget operation in background (don't block response)
+        (async () => {
+          try {
+            const existingMemory = await memoryManager.getLongTermMemory();
+            const updatedMemory = await removeMemoryFact(
+              validatedData.content,
+              existingMemory,
+            );
+            if (updatedMemory !== existingMemory) {
+              await memoryManager.updateMemory(updatedMemory);
+              log("Memory updated: removed fact(s) as requested");
+            }
+          } catch (err) {
+            console.error("Forget operation failed:", err);
+          }
+        })();
+      }
+
       res.json({
         userMessage,
         assistantMessage,
@@ -342,7 +382,10 @@ export async function registerRoutes(
         return res.status(400).json({ error: error.errors });
       }
       console.error("Error in chat:", error);
-      res.status(500).json({ error: "Failed to process chat message" });
+      res.status(500).json({
+        error: "Failed to process chat message",
+        details: error instanceof Error ? error.message : String(error),
+      });
     }
   });
 
@@ -391,6 +434,54 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error running maintenance:", error);
       res.status(500).json({ error: "Failed to run maintenance" });
+    }
+  });
+
+  // Trigger daily memory extraction manually (for testing)
+  app.post("/api/memory/extract", requireAuth, async (req, res) => {
+    try {
+      log("Running manual memory extraction...");
+      const result = await memoryManager.runDailyMemoryExtraction();
+      res.json({
+        success: true,
+        message:
+          result.factsExtracted > 0
+            ? `Extracted ${result.factsExtracted} facts from ${result.date}`
+            : `No new facts found in ${result.date}'s conversations`,
+        ...result,
+      });
+    } catch (error) {
+      console.error("Error running extraction:", error);
+      res.status(500).json({ error: "Failed to run extraction" });
+    }
+  });
+
+  // === Memory Management ===
+
+  // Get memory content
+  app.get("/api/memory", requireAuth, async (req, res) => {
+    try {
+      const content = await memoryManager.getLongTermMemory();
+      res.json({ content });
+    } catch (error) {
+      console.error("Error reading memory:", error);
+      res.status(500).json({ error: "Failed to read memory" });
+    }
+  });
+
+  // Update memory content
+  app.put("/api/memory", requireAuth, async (req, res) => {
+    try {
+      const { content } = req.body;
+      if (typeof content !== "string") {
+        return res.status(400).json({ error: "Content must be a string" });
+      }
+      await memoryManager.updateMemory(content);
+      log("Memory updated");
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating memory:", error);
+      res.status(500).json({ error: "Failed to update memory" });
     }
   });
 

@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { Settings, Trash2, Lock, X } from "lucide-react";
+import { Settings, Trash2, Lock, Brain, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
   DialogContent,
@@ -10,32 +11,34 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { MemoryEditor } from "./memory-editor";
 
 interface SettingsDialogProps {
   onClearChat: () => void;
 }
 
-const CORRECT_PASSWORD = "2082";
-
 export function SettingsDialog({ onClearChat }: SettingsDialogProps) {
   const [open, setOpen] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const [digits, setDigits] = useState(["", "", "", ""]);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(false);
   const [shake, setShake] = useState(false);
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [loading, setLoading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (showClearConfirm) {
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [showClearConfirm]);
 
   const resetState = () => {
     setShowClearConfirm(false);
-    setDigits(["", "", "", ""]);
+    setPassword("");
     setError(false);
     setShake(false);
+    setShowPassword(false);
   };
 
   const handleClose = () => {
@@ -43,67 +46,51 @@ export function SettingsDialog({ onClearChat }: SettingsDialogProps) {
     resetState();
   };
 
-  const handleDigitChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
+  const verifyAndClear = async () => {
+    if (!password.trim()) return;
 
-    const newDigits = [...digits];
-    newDigits[index] = value.slice(-1);
-    setDigits(newDigits);
-    setError(false);
+    setLoading(true);
+    try {
+      // Verify password using the auth API
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
 
-    if (value && index < 3) {
-      inputRefs.current[index + 1]?.focus();
-    }
-
-    if (newDigits.every((d) => d !== "") && index === 3) {
-      const enteredPassword = newDigits.join("");
-      if (enteredPassword === CORRECT_PASSWORD) {
+      if (response.ok) {
         onClearChat();
         handleClose();
       } else {
-        setError(true);
-        setShake(true);
-        setTimeout(() => {
-          setShake(false);
-          setDigits(["", "", "", ""]);
-          inputRefs.current[0]?.focus();
-        }, 500);
+        throw new Error("Invalid password");
       }
+    } catch (err) {
+      setError(true);
+      setShake(true);
+      setTimeout(() => {
+        setShake(false);
+        setPassword("");
+        inputRef.current?.focus();
+      }, 500);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4);
-    if (pasted.length === 4) {
-      const newDigits = pasted.split("");
-      setDigits(newDigits);
-      if (pasted === CORRECT_PASSWORD) {
-        onClearChat();
-        handleClose();
-      } else {
-        setError(true);
-        setShake(true);
-        setTimeout(() => {
-          setShake(false);
-          setDigits(["", "", "", ""]);
-          inputRefs.current[0]?.focus();
-        }, 500);
-      }
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      verifyAndClear();
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => {
-      setOpen(isOpen);
-      if (!isOpen) resetState();
-    }}>
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        if (!isOpen) resetState();
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" data-testid="button-settings">
           <Settings className="w-4 h-4" />
@@ -115,12 +102,27 @@ export function SettingsDialog({ onClearChat }: SettingsDialogProps) {
             <Settings className="w-5 h-5" />
             Settings
           </DialogTitle>
-          <DialogDescription>
-            Manage your Echo preferences
-          </DialogDescription>
+          <DialogDescription>Manage your Echo preferences</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4 py-4">
+          {/* Memory Editor Section */}
+          <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
+            <div className="flex items-center gap-3">
+              <Brain className="w-5 h-5 text-primary" />
+              <div>
+                <p className="font-medium text-sm">Edit Memory</p>
+                <p className="text-xs text-muted-foreground">
+                  View and edit what Echo remembers
+                </p>
+              </div>
+            </div>
+            <MemoryEditor />
+          </div>
+
+          <Separator />
+
+          {/* Clear Chat Section */}
           {!showClearConfirm ? (
             <Button
               variant="destructive"
@@ -134,7 +136,9 @@ export function SettingsDialog({ onClearChat }: SettingsDialogProps) {
           ) : (
             <div className="flex flex-col items-center gap-4 p-4 rounded-lg bg-destructive/10 border border-destructive/20">
               <div className="text-center">
-                <p className="font-medium text-destructive mb-1">Confirm Deletion</p>
+                <p className="font-medium text-destructive mb-1">
+                  Confirm Deletion
+                </p>
                 <p className="text-sm text-muted-foreground flex items-center justify-center gap-2">
                   <Lock className="w-3 h-3" />
                   Enter password to delete all data
@@ -142,46 +146,74 @@ export function SettingsDialog({ onClearChat }: SettingsDialogProps) {
               </div>
 
               <div
-                className={`flex gap-2 ${shake ? "animate-shake" : ""}`}
-                onPaste={handlePaste}
+                className={`relative w-full ${shake ? "animate-shake" : ""}`}
                 data-testid="container-clear-password"
               >
-                {digits.map((digit, index) => (
-                  <Input
-                    key={index}
-                    ref={(el) => (inputRefs.current[index] = el)}
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleDigitChange(index, e.target.value)}
-                    onKeyDown={(e) => handleKeyDown(index, e)}
-                    className={`w-12 h-12 text-center text-xl font-mono ${
-                      error ? "border-destructive focus-visible:ring-destructive" : ""
-                    }`}
-                    data-testid={`input-clear-digit-${index}`}
-                  />
-                ))}
+                <Input
+                  ref={inputRef}
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError(false);
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Enter password"
+                  className={`h-12 text-center font-mono pr-10 ${
+                    error
+                      ? "border-destructive focus-visible:ring-destructive"
+                      : ""
+                  }`}
+                  data-testid="input-clear-password"
+                  disabled={loading}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </Button>
               </div>
 
               {error && (
-                <p className="text-destructive text-sm" data-testid="text-clear-error">
+                <p
+                  className="text-destructive text-sm"
+                  data-testid="text-clear-error"
+                >
                   Incorrect password
                 </p>
               )}
 
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setShowClearConfirm(false);
-                  setDigits(["", "", "", ""]);
-                  setError(false);
-                }}
-                data-testid="button-cancel-clear"
-              >
-                Cancel
-              </Button>
+              <div className="flex gap-2 w-full">
+                <Button
+                  variant="ghost"
+                  className="flex-1"
+                  onClick={() => {
+                    setShowClearConfirm(false);
+                    setPassword("");
+                    setError(false);
+                  }}
+                  data-testid="button-cancel-clear"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="flex-1"
+                  onClick={verifyAndClear}
+                  disabled={loading || !password.trim()}
+                  data-testid="button-confirm-clear"
+                >
+                  {loading ? "Verifying..." : "Delete All"}
+                </Button>
+              </div>
             </div>
           )}
         </div>

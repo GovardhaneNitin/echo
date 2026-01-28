@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Laptop, Lock } from "lucide-react";
+import { Laptop, Lock, Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -8,23 +8,26 @@ interface PasswordScreenProps {
 }
 
 export function PasswordScreen({ onSuccess }: PasswordScreenProps) {
-  const [digits, setDigits] = useState(["", "", "", ""]);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(false);
   const [shake, setShake] = useState(false);
   const [loading, setLoading] = useState(false);
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    inputRefs.current[0]?.focus();
+    inputRef.current?.focus();
   }, []);
 
-  const authenticate = async (password: string) => {
+  const authenticate = async (pwd: string) => {
+    if (!pwd.trim()) return;
+
     setLoading(true);
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password: pwd }),
       });
 
       if (response.ok) {
@@ -41,48 +44,22 @@ export function PasswordScreen({ onSuccess }: PasswordScreenProps) {
       setShake(true);
       setTimeout(() => {
         setShake(false);
-        setDigits(["", "", "", ""]);
-        inputRefs.current[0]?.focus();
+        setPassword("");
+        inputRef.current?.focus();
       }, 500);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDigitChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
-
-    const newDigits = [...digits];
-    newDigits[index] = value.slice(-1);
-    setDigits(newDigits);
-    setError(false);
-
-    if (value && index < 3) {
-      inputRefs.current[index + 1]?.focus();
-    }
-
-    if (newDigits.every((d) => d !== "") && index === 3) {
-      const enteredPassword = newDigits.join("");
-      authenticate(enteredPassword);
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, 4);
-    if (pasted.length === 4) {
-      const newDigits = pasted.split("");
-      setDigits(newDigits);
-      authenticate(pasted);
+    authenticate(password);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      authenticate(password);
     }
   };
 
@@ -105,32 +82,54 @@ export function PasswordScreen({ onSuccess }: PasswordScreenProps) {
           </h1>
           <p className="text-muted-foreground text-sm flex items-center justify-center gap-2">
             <Lock className="w-4 h-4" />
-            Enter your 4-digit password
+            Enter your password
           </p>
         </div>
 
-        <div
-          className={`flex gap-3 ${shake ? "animate-shake" : ""}`}
-          onPaste={handlePaste}
-          data-testid="container-password-inputs"
-        >
-          {digits.map((digit, index) => (
+        <form onSubmit={handleSubmit} className="w-full space-y-4">
+          <div
+            className={`relative ${shake ? "animate-shake" : ""}`}
+            data-testid="container-password-inputs"
+          >
             <Input
-              key={index}
-              ref={(el) => (inputRefs.current[index] = el)}
-              type="password"
-              inputMode="numeric"
-              maxLength={1}
-              value={digit}
-              onChange={(e) => handleDigitChange(index, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(index, e)}
-              className={`w-14 h-14 text-center text-2xl font-mono ${
+              ref={inputRef}
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(false);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Enter password"
+              className={`h-14 text-center text-lg font-mono pr-12 ${
                 error ? "border-destructive focus-visible:ring-destructive" : ""
               }`}
-              data-testid={`input-password-digit-${index}`}
+              data-testid="input-password"
+              disabled={loading}
             />
-          ))}
-        </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8"
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+
+          <Button
+            type="submit"
+            className="w-full h-12"
+            disabled={loading || !password.trim()}
+          >
+            {loading ? "Unlocking..." : "Unlock"}
+          </Button>
+        </form>
 
         {error && (
           <p

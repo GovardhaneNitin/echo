@@ -201,3 +201,151 @@ export async function generateEmail(
     throw new Error("Failed to generate email");
   }
 }
+
+/**
+ * Check if user is asking to remember something
+ */
+export function detectRememberCommand(message: string): boolean {
+  const patterns = [
+    /remember\s+(this|that)/i,
+    /don't forget/i,
+    /save\s+(this|that)/i,
+    /note\s+(this|that|down)/i,
+    /keep\s+in\s+mind/i,
+    /my\s+(birthday|birthdate|name|email|phone)/i,
+    /i\s+(am|work|live|like|prefer|hate)/i,
+  ];
+  return patterns.some((pattern) => pattern.test(message));
+}
+
+/**
+ * Extract important facts from a full day's conversation log using AI
+ * This runs once daily at 6 AM to analyze the previous day's conversations
+ */
+export async function extractMemoryFactsFromDailyLog(
+  dailyLog: string,
+  existingMemory: string,
+  date: string,
+): Promise<string[]> {
+  if (!dailyLog || dailyLog.trim().length < 50) {
+    // Skip if log is too short (no meaningful content)
+    return [];
+  }
+
+  try {
+    const prompt = `You are a memory curator for a personal AI assistant. Analyze this day's conversation log and extract ONLY the most important facts about the user that should be permanently remembered.
+
+DATE: ${date}
+
+EXISTING MEMORY (don't repeat these):
+${existingMemory || "No existing memory yet."}
+
+TODAY'S CONVERSATION LOG:
+${dailyLog}
+
+EXTRACTION RULES:
+1. Extract ONLY permanent, factual information about the user:
+   ✅ Personal info: birthdate, phone, email, address
+   ✅ Work info: job title, company, team members, boss name
+   ✅ Preferences: communication style, work hours, tools used
+   ✅ Recurring patterns: meetings, habits, routines
+   ✅ Important relationships: family, colleagues
+   ✅ Skills and expertise
+
+2. DO NOT extract:
+   ❌ Temporary states: "was tired", "had a headache"
+   ❌ One-time events: "had a meeting today" (unless recurring)
+   ❌ Casual chat: greetings, jokes
+   ❌ Facts already in existing memory
+
+3. Format each fact clearly with context
+4. Maximum 5 facts per day (quality over quantity)
+5. Return empty array if nothing important
+
+Respond with JSON array of fact strings. Example:
+["- Works as a Frontend Developer at TechCorp", "- Prefers async communication over calls"]
+
+If nothing worth remembering, respond with: []`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "array",
+          items: { type: "string" },
+        },
+      },
+      contents: prompt,
+    });
+
+    const rawJson = response.text;
+    if (rawJson) {
+      const facts = JSON.parse(rawJson);
+      // Filter and limit to 5 facts max
+      return facts
+        .filter(
+          (fact: string) =>
+            fact && fact.trim().length > 3 && fact.startsWith("-"),
+        )
+        .slice(0, 5);
+    }
+    return [];
+  } catch (error) {
+    console.error("Daily memory extraction error:", error);
+    return [];
+  }
+}
+
+/**
+ * Check if user is asking to forget something
+ */
+export function detectForgetCommand(message: string): boolean {
+  const patterns = [
+    /forget\s+(this|that|about|my)/i,
+    /remove\s+(this|that|from\s+memory)/i,
+    /delete\s+(this|that|from\s+memory)/i,
+    /don't\s+remember/i,
+    /erase\s+(this|that)/i,
+    /stop\s+remembering/i,
+  ];
+  return patterns.some((pattern) => pattern.test(message));
+}
+
+/**
+ * Use AI to identify and remove a fact from memory
+ */
+export async function removeMemoryFact(
+  userMessage: string,
+  existingMemory: string,
+): Promise<string> {
+  try {
+    const prompt = `You are a memory editor. The user wants to forget/remove something from their memory. Analyze the request and return the UPDATED memory with the relevant fact(s) removed.
+
+CURRENT MEMORY:
+${existingMemory}
+
+USER REQUEST:
+${userMessage}
+
+RULES:
+1. Identify what the user wants to forget
+2. Remove ONLY the relevant lines from memory
+3. Keep all other facts intact
+4. Return the complete updated memory content
+5. If you can't find what to remove, return the memory unchanged
+6. Be conservative - only remove what's clearly requested
+
+Return ONLY the updated memory content (markdown format), nothing else.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+    });
+
+    return response.text || existingMemory;
+  } catch (error) {
+    console.error("Memory removal error:", error);
+    return existingMemory; // Return unchanged on error
+  }
+}
