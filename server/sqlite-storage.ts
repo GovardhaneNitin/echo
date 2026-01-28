@@ -1,4 +1,4 @@
-import initSqlJs, { Database as SqlJsDatabase } from "sql.js";
+import Database from "better-sqlite3";
 import { randomUUID } from "crypto";
 import path from "path";
 import fs from "fs";
@@ -11,55 +11,25 @@ import type {
 } from "@shared/schema";
 import type { IStorage } from "./storage";
 
-/**
- * SQLite-based storage for persistent chat data
- * Uses sql.js for pure JavaScript SQLite (no native compilation needed)
- */
 export class SQLiteStorage implements IStorage {
-  private db: SqlJsDatabase | null = null;
-  private dbPath: string;
-  private initPromise: Promise<void>;
+  private db: Database.Database;
 
   constructor(dbPath?: string) {
     // Default to data/echo.db in project root
-    this.dbPath = dbPath || path.join(process.cwd(), "data", "echo.db");
+    const finalDbPath = dbPath || path.join(process.cwd(), "data", "echo.db");
 
     // Ensure data directory exists
-    const dir = path.dirname(this.dbPath);
+    const dir = path.dirname(finalDbPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    // Initialize asynchronously
-    this.initPromise = this.initialize();
-  }
-
-  private async initialize() {
-    const SQL = await initSqlJs();
-
-    // Load existing database or create new
-    if (fs.existsSync(this.dbPath)) {
-      const fileBuffer = fs.readFileSync(this.dbPath);
-      this.db = new SQL.Database(fileBuffer);
-    } else {
-      this.db = new SQL.Database();
-    }
-
+    this.db = new Database(finalDbPath);
     this.initTables();
-    this.save(); // Save initial structure
-  }
-
-  private async ensureReady() {
-    await this.initPromise;
-    if (!this.db) throw new Error("Database not initialized");
-    return this.db;
   }
 
   private initTables() {
-    if (!this.db) return;
-
-    // Sessions table
-    this.db.run(`
+    this.db.exec(`
       CREATE TABLE IF NOT EXISTS sessions (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -69,8 +39,7 @@ export class SQLiteStorage implements IStorage {
       )
     `);
 
-    // Messages table
-    this.db.run(`
+    this.db.exec(`
       CREATE TABLE IF NOT EXISTS messages (
         id TEXT PRIMARY KEY,
         session_id TEXT NOT NULL,
@@ -81,18 +50,10 @@ export class SQLiteStorage implements IStorage {
       )
     `);
 
-    // Create index
-    this.db.run(`
+    this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_messages_session_id 
       ON messages(session_id)
     `);
-  }
-
-  private save() {
-    if (!this.db) return;
-    const data = this.db.export();
-    const buffer = Buffer.from(data);
-    fs.writeFileSync(this.dbPath, buffer);
   }
 
   // ============================================
@@ -100,32 +61,19 @@ export class SQLiteStorage implements IStorage {
   // ============================================
 
   async getSessions(): Promise<Session[]> {
-    const db = await this.ensureReady();
-    const result = db.exec("SELECT * FROM sessions ORDER BY updated_at DESC");
-    if (!result.length) return [];
-
-    return result[0].values.map((row) =>
-      this.rowToSession(result[0].columns, row),
-    );
+    const stmt = this.db.prepare("SELECT * FROM sessions ORDER BY updated_at DESC");
+    const rows = stmt.all();
+    return rows.map((row: any) => this.rowToSession(row));
   }
 
   async getSession(id: string): Promise<Session | undefined> {
-    const db = await this.ensureReady();
-    const stmt = db.prepare("SELECT * FROM sessions WHERE id = ?");
-    stmt.bind([id]);
-
-    if (stmt.step()) {
-      const row = stmt.get();
-      const columns = stmt.getColumnNames();
-      stmt.free();
-      return this.rowToSession(columns, row);
-    }
-    stmt.free();
-    return undefined;
+    const stmt = this.db.prepare("SELECT * FROM sessions WHERE id = ?");
+    const row = stmt.get(id);
+    if (!row) return undefined;
+    return this.rowToSession(row);
   }
 
   async createSession(insertSession: InsertSession): Promise<Session> {
-    const db = await this.ensureReady();
     const id = insertSession.id || randomUUID();
 
     // Check if exists
@@ -134,11 +82,11 @@ export class SQLiteStorage implements IStorage {
 
     const now = new Date().toISOString();
 
-    db.run(
-      "INSERT INTO sessions (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-      [id, insertSession.name, insertSession.description || null, now, now],
+    const stmt = this.db.prepare(
+      "INSERT INTO sessions (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
     );
-    this.save();
+
+    stmt.run(id, insertSession.name, insertSession.description || null, now, now);
 
     return {
       id,
@@ -156,16 +104,15 @@ export class SQLiteStorage implements IStorage {
     const session = await this.getSession(id);
     if (!session) return undefined;
 
-    const db = await this.ensureReady();
     const now = new Date().toISOString();
     const newName = updates.name ?? session.name;
     const newDesc = updates.description ?? session.description;
 
-    db.run(
-      "UPDATE sessions SET name = ?, description = ?, updated_at = ? WHERE id = ?",
-      [newName, newDesc, now, id],
+    const stmt = this.db.prepare(
+      "UPDATE sessions SET name = ?, description = ?, updated_at = ? WHERE id = ?"
     );
-    this.save();
+
+    stmt.run(newName, newDesc, now, id);
 
     return {
       ...session,
@@ -176,23 +123,20 @@ export class SQLiteStorage implements IStorage {
   }
 
   async deleteSession(id: string): Promise<boolean> {
-    const db = await this.ensureReady();
+    // Transaction to ensure both delete
+    const deleteMessages = this.db.prepare("DELETE FROM messages WHERE session_id = ?");
+    const deleteSession = this.db.prepare("DELETE FROM sessions WHERE id = ?");
 
-    // Delete messages first
-    db.run("DELETE FROM messages WHERE session_id = ?", [id]);
+    const transaction = this.db.transaction(() => {
+        deleteMessages.run(id);
+        const result = deleteSession.run(id);
+        return result.changes > 0;
+    });
 
-    // Delete session
-    db.run("DELETE FROM sessions WHERE id = ?", [id]);
-    const changes = db.getRowsModified();
-    this.save();
-
-    return changes > 0;
+    return transaction();
   }
 
-  private rowToSession(columns: string[], values: any[]): Session {
-    const row: any = {};
-    columns.forEach((col, i) => (row[col] = values[i]));
-
+  private rowToSession(row: any): Session {
     return {
       id: row.id,
       name: row.name,
@@ -207,64 +151,48 @@ export class SQLiteStorage implements IStorage {
   // ============================================
 
   async getMessages(sessionId: string): Promise<Message[]> {
-    const db = await this.ensureReady();
-    const stmt = db.prepare(
-      "SELECT * FROM messages WHERE session_id = ? ORDER BY created_at ASC",
+    const stmt = this.db.prepare(
+      "SELECT * FROM messages WHERE session_id = ? ORDER BY created_at ASC"
     );
-    stmt.bind([sessionId]);
-
-    const messages: Message[] = [];
-    const columns = stmt.getColumnNames();
-
-    while (stmt.step()) {
-      messages.push(this.rowToMessage(columns, stmt.get()));
-    }
-    stmt.free();
-
-    return messages;
+    const rows = stmt.all(sessionId);
+    return rows.map((row: any) => this.rowToMessage(row));
   }
 
   async getMessage(id: string): Promise<Message | undefined> {
-    const db = await this.ensureReady();
-    const stmt = db.prepare("SELECT * FROM messages WHERE id = ?");
-    stmt.bind([id]);
-
-    if (stmt.step()) {
-      const row = stmt.get();
-      const columns = stmt.getColumnNames();
-      stmt.free();
-      return this.rowToMessage(columns, row);
-    }
-    stmt.free();
-    return undefined;
+    const stmt = this.db.prepare("SELECT * FROM messages WHERE id = ?");
+    const row = stmt.get(id);
+    if (!row) return undefined;
+    return this.rowToMessage(row);
   }
 
   async createMessage(insertMessage: InsertMessage): Promise<Message> {
-    const db = await this.ensureReady();
     const id = randomUUID();
     const now = new Date().toISOString();
     const attachmentsJson = insertMessage.attachments
       ? JSON.stringify(insertMessage.attachments)
       : null;
 
-    db.run(
-      "INSERT INTO messages (id, session_id, role, content, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      [
-        id,
-        insertMessage.sessionId,
-        insertMessage.role,
-        insertMessage.content,
-        attachmentsJson,
-        now,
-      ],
+    const insertMsg = this.db.prepare(
+      "INSERT INTO messages (id, session_id, role, content, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?)"
     );
 
-    // Update session's updated_at
-    db.run("UPDATE sessions SET updated_at = ? WHERE id = ?", [
-      now,
-      insertMessage.sessionId,
-    ]);
-    this.save();
+    const updateSession = this.db.prepare(
+        "UPDATE sessions SET updated_at = ? WHERE id = ?"
+    );
+
+    const transaction = this.db.transaction(() => {
+        insertMsg.run(
+            id,
+            insertMessage.sessionId,
+            insertMessage.role,
+            insertMessage.content,
+            attachmentsJson,
+            now
+        );
+        updateSession.run(now, insertMessage.sessionId);
+    });
+
+    transaction();
 
     return {
       id,
@@ -277,25 +205,18 @@ export class SQLiteStorage implements IStorage {
   }
 
   async deleteMessage(id: string): Promise<boolean> {
-    const db = await this.ensureReady();
-    db.run("DELETE FROM messages WHERE id = ?", [id]);
-    const changes = db.getRowsModified();
-    this.save();
-    return changes > 0;
+    const stmt = this.db.prepare("DELETE FROM messages WHERE id = ?");
+    const result = stmt.run(id);
+    return result.changes > 0;
   }
 
   async deleteMessagesForSession(sessionId: string): Promise<boolean> {
-    const db = await this.ensureReady();
-    db.run("DELETE FROM messages WHERE session_id = ?", [sessionId]);
-    const changes = db.getRowsModified();
-    this.save();
-    return changes > 0;
+    const stmt = this.db.prepare("DELETE FROM messages WHERE session_id = ?");
+    const result = stmt.run(sessionId);
+    return result.changes > 0;
   }
 
-  private rowToMessage(columns: string[], values: any[]): Message {
-    const row: any = {};
-    columns.forEach((col, i) => (row[col] = values[i]));
-
+  private rowToMessage(row: any): Message {
     let attachments: Attachment[] | null = null;
     if (row.attachments) {
       try {
@@ -320,9 +241,7 @@ export class SQLiteStorage implements IStorage {
   // ============================================
 
   async clearAllData(): Promise<void> {
-    const db = await this.ensureReady();
-    db.run("DELETE FROM messages");
-    db.run("DELETE FROM sessions");
-    this.save();
+    this.db.exec("DELETE FROM messages");
+    this.db.exec("DELETE FROM sessions");
   }
 }
