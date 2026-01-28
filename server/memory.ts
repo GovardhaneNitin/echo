@@ -12,10 +12,31 @@ import path from "path";
 const MEMORY_DIR = path.join(process.cwd(), "data", "memory");
 const LOGS_DIR = path.join(MEMORY_DIR, "logs");
 const MEMORY_FILE = path.join(MEMORY_DIR, "MEMORY.md");
+const MEMORY_JSON = path.join(MEMORY_DIR, "MEMORY.json");
+const BACKUP_DIR = path.join(MEMORY_DIR, "backups");
 
 // Ensure memory directories exist
 async function ensureDirectories(): Promise<void> {
   await fs.mkdir(LOGS_DIR, { recursive: true });
+  await fs.mkdir(BACKUP_DIR, { recursive: true });
+}
+
+/**
+ * Structured memory format (JSON)
+ */
+interface MemoryEntry {
+  id: string;
+  category: "identity" | "preference" | "fact" | "skill" | "project";
+  content: string;
+  addedAt: string;
+  updatedAt: string;
+  source?: string;
+}
+
+interface MemoryDatabase {
+  version: 1;
+  lastUpdated: string;
+  entries: MemoryEntry[];
 }
 
 // Get today's date in YYYY-MM-DD format
@@ -86,37 +107,272 @@ async function fileExists(filePath: string): Promise<boolean> {
 }
 
 // ============================================
+// STRUCTURED MEMORY (JSON) - NEW
+// ============================================
+
+/**
+ * Load structured memory database
+ */
+async function loadMemoryDatabase(): Promise<MemoryDatabase> {
+  const exists = await fileExists(MEMORY_JSON);
+  if (!exists) {
+    return {
+      version: 1,
+      lastUpdated: new Date().toISOString(),
+      entries: [],
+    };
+  }
+
+  try {
+    const content = await fs.readFile(MEMORY_JSON, "utf-8");
+    return JSON.parse(content);
+  } catch (error) {
+    console.error("[Memory] Failed to load memory database:", error);
+    return {
+      version: 1,
+      lastUpdated: new Date().toISOString(),
+      entries: [],
+    };
+  }
+}
+
+/**
+ * Save structured memory database
+ */
+async function saveMemoryDatabase(db: MemoryDatabase): Promise<void> {
+  await ensureDirectories();
+  db.lastUpdated = new Date().toISOString();
+  await fs.writeFile(MEMORY_JSON, JSON.stringify(db, null, 2), "utf-8");
+}
+
+/**
+ * Create a memory backup before changes
+ */
+async function createMemoryBackup(): Promise<void> {
+  const exists = await fileExists(MEMORY_JSON);
+  if (!exists) return;
+
+  try {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const backupPath = path.join(BACKUP_DIR, `MEMORY.${timestamp}.json`);
+    const content = await fs.readFile(MEMORY_JSON, "utf-8");
+    await fs.writeFile(backupPath, content, "utf-8");
+
+    // Keep only last 10 backups
+    const files = await fs.readdir(BACKUP_DIR);
+    const sorted = files
+      .filter((f) => f.startsWith("MEMORY.") && f.endsWith(".json"))
+      .sort()
+      .reverse();
+    if (sorted.length > 10) {
+      for (const file of sorted.slice(10)) {
+        await fs.unlink(path.join(BACKUP_DIR, file));
+      }
+    }
+  } catch (error) {
+    console.error("[Memory] Failed to create backup:", error);
+  }
+}
+
+/**
+ * Add or update a fact in structured memory
+ */
+export async function addMemoryEntry(
+  content: string,
+  category: MemoryEntry["category"],
+  source?: string,
+): Promise<MemoryEntry> {
+  await createMemoryBackup();
+  const db = await loadMemoryDatabase();
+
+  // Check for duplicates (case-insensitive)
+  const contentLower = content.toLowerCase();
+  const existing = db.entries.find(
+    (e) => e.content.toLowerCase() === contentLower && e.category === category,
+  );
+
+  if (existing) {
+    // Update existing entry
+    existing.updatedAt = new Date().toISOString();
+    existing.source = source;
+    await saveMemoryDatabase(db);
+    return existing;
+  }
+
+  // Add new entry
+  const entry: MemoryEntry = {
+    id: `${category}-${Date.now()}`,
+    category,
+    content,
+    addedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    source,
+  };
+
+  db.entries.push(entry);
+  await saveMemoryDatabase(db);
+  return entry;
+}
+
+/**
+ * Search memory entries by category and/or query string
+ */
+export async function searchMemory(
+  query?: string,
+  category?: MemoryEntry["category"],
+): Promise<MemoryEntry[]> {
+  const db = await loadMemoryDatabase();
+
+  return db.entries.filter((entry) => {
+    const matchesCategory = !category || entry.category === category;
+    const matchesQuery =
+      !query ||
+      entry.content.toLowerCase().includes(query.toLowerCase()) ||
+      entry.id.toLowerCase().includes(query.toLowerCase());
+
+    return matchesCategory && matchesQuery;
+  });
+}
+
+/**
+ * Get all entries by category
+ */
+export async function getEntriesByCategory(
+  category: MemoryEntry["category"],
+): Promise<MemoryEntry[]> {
+  const db = await loadMemoryDatabase();
+  return db.entries.filter((e) => e.category === category);
+}
+
+/**
+ * Remove duplicate entries, keeping the most recent
+ */
+export async function deduplicateMemory(): Promise<{
+  duplicatesRemoved: number;
+  entriesKept: number;
+}> {
+  await createMemoryBackup();
+  const db = await loadMemoryDatabase();
+
+  const seen = new Map<string, number>(); // content -> most recent index
+  const toRemove = new Set<number>();
+
+  for (let i = 0; i < db.entries.length; i++) {
+    const normalized = db.entries[i].content.toLowerCase();
+    const key = `${db.entries[i].category}:${normalized}`;
+
+    if (seen.has(key)) {
+      const prevIdx = seen.get(key)!;
+      // Mark older entry for removal
+      if (
+        new Date(db.entries[i].addedAt).getTime() >
+        new Date(db.entries[prevIdx].addedAt).getTime()
+      ) {
+        toRemove.add(prevIdx);
+        seen.set(key, i);
+      } else {
+        toRemove.add(i);
+      }
+    } else {
+      seen.set(key, i);
+    }
+  }
+
+  const beforeCount = db.entries.length;
+  db.entries = db.entries.filter((_, i) => !toRemove.has(i));
+  const removed = beforeCount - db.entries.length;
+
+  if (removed > 0) {
+    await saveMemoryDatabase(db);
+    console.log(`[Memory] Deduplicated: removed ${removed} duplicate entries`);
+  }
+
+  return { duplicatesRemoved: removed, entriesKept: db.entries.length };
+}
+
+/**
+ * Get optimized memory context for chat (respects token limits)
+ */
+export async function getOptimizedMemoryContext(
+  maxLength = 8000,
+): Promise<string> {
+  const db = await loadMemoryDatabase();
+
+  // Priority order for memory
+  const priorityCategories: MemoryEntry["category"][] = [
+    "identity",
+    "preference",
+    "project",
+    "skill",
+    "fact",
+  ];
+
+  let context = "=== MEMORY ===\n";
+  let currentLength = context.length;
+  const used: Set<string> = new Set();
+
+  // Add entries by priority
+  for (const category of priorityCategories) {
+    const entries = db.entries
+      .filter((e) => e.category === category)
+      .sort((a, b) => {
+        // Newer entries first
+        return (
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
+      });
+
+    const categoryHeader = `\n## ${category.toUpperCase()}\n`;
+    if (currentLength + categoryHeader.length > maxLength) break;
+
+    context += categoryHeader;
+    currentLength += categoryHeader.length;
+
+    for (const entry of entries) {
+      if (used.has(entry.id)) continue;
+
+      const line = `- ${entry.content}\n`;
+      if (currentLength + line.length > maxLength) {
+        // Mark as truncated and stop
+        context += "(... more entries omitted due to length)\n";
+        break;
+      }
+
+      context += line;
+      used.add(entry.id);
+      currentLength += line.length;
+    }
+  }
+
+  // Add today's log separately
+  const todayLog = await getTodayLog();
+  if (todayLog.trim()) {
+    const logHeader = "\n=== TODAY'S LOG ===\n";
+    if (currentLength + logHeader.length < maxLength) {
+      context += logHeader;
+      const remaining = maxLength - currentLength - logHeader.length;
+      const truncatedLog =
+        todayLog.length > remaining
+          ? todayLog.substring(0, remaining) + "...\n"
+          : todayLog;
+      context += truncatedLog;
+    }
+  }
+
+  return context;
+}
+
+// ============================================
 // PUBLIC API
 // ============================================
 
 /**
  * Load memory context for chat
- * Returns: MEMORY.md + today's log + yesterday's log
+ * Returns: Optimized memory context (respects token limits)
  */
 export async function getMemoryContext(): Promise<string> {
   await ensureDirectories();
-
-  const parts: string[] = [];
-
-  // Load long-term memory
-  const longTermMemory = await safeReadFile(MEMORY_FILE);
-  if (longTermMemory.trim()) {
-    parts.push("=== LONG-TERM MEMORY ===\n" + longTermMemory);
-  }
-
-  // Load yesterday's log (for continuity)
-  const yesterdayLog = await safeReadFile(getDailyLogPath(getYesterdayDate()));
-  if (yesterdayLog.trim()) {
-    parts.push("=== YESTERDAY'S LOG ===\n" + yesterdayLog);
-  }
-
-  // Load today's log
-  const todayLog = await safeReadFile(getDailyLogPath(getTodayDate()));
-  if (todayLog.trim()) {
-    parts.push("=== TODAY'S LOG ===\n" + todayLog);
-  }
-
-  return parts.join("\n\n");
+  return await getOptimizedMemoryContext();
 }
 
 /**
@@ -166,13 +422,18 @@ export async function appendToDailyLog(
 }
 
 /**
- * Add a fact to long-term memory
+ * Add a fact to long-term memory (both structured and text formats)
  */
 export async function rememberFact(
   fact: string,
-  category?: string,
+  category: MemoryEntry["category"] = "fact",
 ): Promise<void> {
   const date = getTodayDate();
+
+  // Add to structured memory (JSON)
+  await addMemoryEntry(fact, category, "user-input");
+
+  // Also append to MEMORY.md for backward compatibility
   const exists = await fileExists(MEMORY_FILE);
 
   let content = "";
@@ -224,8 +485,8 @@ export async function initializeMemory(): Promise<void> {
   await fs.mkdir(path.join(MEMORY_DIR, "archive"), { recursive: true });
 
   // Create default MEMORY.md if it doesn't exist
-  const exists = await fileExists(MEMORY_FILE);
-  if (!exists) {
+  const mdExists = await fileExists(MEMORY_FILE);
+  if (!mdExists) {
     const defaultMemory = `# Echo Memory - Nitin
 
 ## Identity
@@ -242,6 +503,58 @@ export async function initializeMemory(): Promise<void> {
 
 `;
     await writeFile(MEMORY_FILE, defaultMemory);
+  }
+
+  // Create default MEMORY.json if it doesn't exist
+  const jsonExists = await fileExists(MEMORY_JSON);
+  if (!jsonExists) {
+    const defaultDb: MemoryDatabase = {
+      version: 1,
+      lastUpdated: new Date().toISOString(),
+      entries: [
+        {
+          id: "identity-1",
+          category: "identity",
+          content: "Name is Nitin",
+          addedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          source: "system-init",
+        },
+        {
+          id: "identity-2",
+          category: "identity",
+          content: "Timezone: India (IST)",
+          addedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          source: "system-init",
+        },
+        {
+          id: "identity-3",
+          category: "identity",
+          content: "Works with Italian colleagues (Rome timezone)",
+          addedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          source: "system-init",
+        },
+        {
+          id: "preference-1",
+          category: "preference",
+          content: "Wants brutal honesty and roasting when procrastinating",
+          addedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          source: "system-init",
+        },
+        {
+          id: "preference-2",
+          category: "preference",
+          content: "Communication style: Simple, everyday language",
+          addedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          source: "system-init",
+        },
+      ],
+    };
+    await saveMemoryDatabase(defaultDb);
   }
 }
 
@@ -664,4 +977,10 @@ export const memoryManager = {
   runLogMaintenance,
   clearAllLogs,
   runDailyMemoryExtraction,
+  // New structured memory functions
+  addMemoryEntry,
+  searchMemory,
+  getEntriesByCategory,
+  deduplicateMemory,
+  getOptimizedMemoryContext,
 };

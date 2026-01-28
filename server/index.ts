@@ -88,6 +88,47 @@ app.use((req, res, next) => {
     }
   }, 10000);
 
+  // Schedule memory deduplication at 3 AM IST (daily)
+  const scheduleMemoryDeduplication = () => {
+    const now = new Date();
+    // Convert to IST (UTC+5:30)
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istNow = new Date(now.getTime() + istOffset);
+
+    // Calculate next 3 AM IST
+    let next3AM = new Date(istNow);
+    next3AM.setHours(3, 0, 0, 0);
+
+    // If it's already past 3 AM, schedule for tomorrow
+    if (istNow >= next3AM) {
+      next3AM.setDate(next3AM.getDate() + 1);
+    }
+
+    const msUntil3AM = next3AM.getTime() - istNow.getTime();
+
+    log(
+      `Memory deduplication scheduled for 3 AM IST (in ${Math.round(msUntil3AM / 1000 / 60)} minutes)`,
+    );
+
+    setTimeout(async () => {
+      try {
+        log("Running scheduled memory deduplication (3 AM)...");
+        const result = await memoryManager.deduplicateMemory();
+        log(
+          `Memory deduplication: ${result.duplicatesRemoved} removed, ${result.entriesKept} kept`,
+        );
+      } catch (err) {
+        console.error("Memory deduplication failed:", err);
+      }
+
+      // Schedule the next one
+      scheduleMemoryDeduplication();
+    }, msUntil3AM);
+  };
+
+  // Start deduplication schedule
+  scheduleMemoryDeduplication();
+
   // Schedule daily memory extraction at 6 AM IST
   const scheduleMemoryExtraction = () => {
     const now = new Date();

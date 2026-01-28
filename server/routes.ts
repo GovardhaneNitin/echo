@@ -455,5 +455,99 @@ export async function registerRoutes(
     }
   });
 
+  // === Memory Management (NEW) ===
+
+  // Search memory entries
+  app.get("/api/memory/search", requireAuth, async (req, res) => {
+    try {
+      const { q, category } = req.query;
+      const results = await memoryManager.searchMemory(
+        q as string | undefined,
+        category as any | undefined,
+      );
+      res.json({
+        results,
+        count: results.length,
+      });
+    } catch (error) {
+      console.error("Error searching memory:", error);
+      res.status(500).json({ error: "Failed to search memory" });
+    }
+  });
+
+  // Get entries by category
+  app.get("/api/memory/category/:category", requireAuth, async (req, res) => {
+    try {
+      const category = Array.isArray(req.params.category)
+        ? req.params.category[0]
+        : req.params.category;
+      const validCategories = [
+        "identity",
+        "preference",
+        "fact",
+        "skill",
+        "project",
+      ];
+
+      if (!validCategories.includes(category)) {
+        return res.status(400).json({
+          error: `Invalid category. Must be one of: ${validCategories.join(", ")}`,
+        });
+      }
+
+      const entries = await memoryManager.getEntriesByCategory(category as any);
+      res.json({ category, entries, count: entries.length });
+    } catch (error) {
+      console.error("Error fetching category:", error);
+      res.status(500).json({ error: "Failed to fetch category" });
+    }
+  });
+
+  // Add memory entry
+  app.post("/api/memory/add", requireAuth, async (req, res) => {
+    try {
+      const { content, category = "fact" } = req.body;
+
+      if (!content || typeof content !== "string" || content.trim().length === 0) {
+        return res.status(400).json({ error: "Content is required" });
+      }
+
+      const entry = await memoryManager.addMemoryEntry(content, category);
+      res.json({ success: true, entry });
+    } catch (error) {
+      console.error("Error adding memory entry:", error);
+      res.status(500).json({ error: "Failed to add entry" });
+    }
+  });
+
+  // Deduplicate memory
+  app.post("/api/memory/deduplicate", requireAuth, async (req, res) => {
+    try {
+      const result = await memoryManager.deduplicateMemory();
+      log(`Deduplicated memory: ${result.duplicatesRemoved} removed, ${result.entriesKept} kept`);
+      res.json({
+        success: true,
+        ...result,
+      });
+    } catch (error) {
+      console.error("Error deduplicating memory:", error);
+      res.status(500).json({ error: "Failed to deduplicate memory" });
+    }
+  });
+
+  // Get optimized memory context
+  app.get("/api/memory/context", requireAuth, async (req, res) => {
+    try {
+      const { maxLength = 8000 } = req.query;
+      const context = await memoryManager.getOptimizedMemoryContext(
+        parseInt(maxLength as string, 10),
+      );
+      res.json({ context });
+    } catch (error) {
+      console.error("Error getting memory context:", error);
+      res.status(500).json({ error: "Failed to get memory context" });
+    }
+  });
+
   return httpServer;
 }
