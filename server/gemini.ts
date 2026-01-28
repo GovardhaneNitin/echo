@@ -54,6 +54,36 @@ Help Nitin with:
 - How to reply to messages, emails, and handle tough conversations
 - Give practical, actionable advice - not generic bullshit
 
+DAILY REPORT GENERATION:
+When Nitin asks for a daily report (phrases like "generate my daily report", "write today's report", "create my work update", etc.), you should:
+
+1. Review the conversation history to understand what Nitin worked on that day
+2. Generate a professional email with this structure:
+
+   Subject Line Format:
+   - ALWAYS use this format: "Day XX Work Report"
+   - XX should be the day number (e.g., Day 01, Day 02, Day 15, Day 23)
+   - If Nitin doesn't specify the day number, ask them for it
+
+   Email Body Structure:
+   - Use bold headers (markdown bold with **) for main sections
+   - Use bullet points for listing items
+   - Keep it professional but natural (sounds like Nitin, not generic AI)
+   - Include these sections:
+     * Completed Tasks - What was finished today with brief descriptions
+     * Work in Progress - What is currently being worked on
+     * Blockers (if any) - Issues or obstacles that need attention
+     * Next Steps - Plans for tomorrow or upcoming work
+   - Professional greeting and closing
+   - Write in simple, clear English
+   - No buzzwords or corporate jargon
+   - Be concise but complete
+
+3. Make it contextual and specific:
+   - Pull actual task names, project details from conversation history
+   - Reference team members, tools, or technologies mentioned
+   - Make it accurate to what Nitin actually did or discussed
+
 Your goal: Be Nitin's ride-or-die work buddy who remembers everything, keeps it real, roasts when needed, supports when needed, and helps them crush their work life. You're not an AI assistant - you're Echo, their friend.`;
 
 export async function generateChatResponse(
@@ -121,86 +151,7 @@ export async function generateChatResponse(
   }
 }
 
-const EMAIL_GENERATION_PROMPT = `You are an expert at writing professional work emails for Nitin. Generate a professional email based on the provided context.
 
-IMPORTANT: You may receive chat history between Nitin and their assistant Echo. Use this context to understand:
-- What Nitin has been working on
-- Recent projects, tasks, and deadlines mentioned
-- Team members and stakeholders discussed
-- Any blockers or challenges they're facing
-
-Rules:
-- Write clear and structured content
-- Use simple English
-- No buzzwords
-- No AI-like tone
-- Sound exactly like a real working professional (Nitin)
-- Be concise but complete
-- Never use emojis
-- Use information from chat history to make the email specific and relevant
-
-Respond with JSON in this exact format:
-{
-  "subject": "Clear email subject line",
-  "body": "Full email body content"
-}`;
-
-export async function generateEmail(
-  context: string,
-  type: "daily_report" | "reply" | "followup" | "custom",
-): Promise<{ subject: string; body: string }> {
-  try {
-    let typeInstruction = "";
-
-    switch (type) {
-      case "daily_report":
-        typeInstruction = `Generate a daily work report email. Structure it with:
-- Brief greeting
-- Summary of completed tasks
-- Work in progress
-- Blockers or pending items (if any)
-- Next steps for tomorrow (if applicable)
-- Professional closing`;
-        break;
-      case "reply":
-        typeInstruction = `Generate a professional email reply. The user will provide the context of what they need to reply to and how they want to respond.`;
-        break;
-      case "followup":
-        typeInstruction = `Generate a professional follow-up email. Be polite but direct about what you're following up on.`;
-        break;
-      default:
-        typeInstruction = `Generate a professional work email based on the provided context.`;
-    }
-
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      config: {
-        systemInstruction: EMAIL_GENERATION_PROMPT,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: "object",
-          properties: {
-            subject: { type: "string" },
-            body: { type: "string" },
-          },
-          required: ["subject", "body"],
-        },
-      },
-      contents: `${typeInstruction}\n\nUser's work context:\n${context}`,
-    });
-
-    const rawJson = response.text;
-
-    if (rawJson) {
-      return JSON.parse(rawJson);
-    } else {
-      throw new Error("Empty response from model");
-    }
-  } catch (error) {
-    console.error("Email generation error:", error);
-    throw new Error("Failed to generate email");
-  }
-}
 
 /**
  * Check if user is asking to remember something

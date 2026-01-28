@@ -1,13 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Mail, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { SettingsDialog } from "./settings-dialog";
-import { cn } from "@/lib/utils";
 
 interface NavbarProps {
-  isEmailMode: boolean;
-  onToggleEmailMode: () => void;
   onClearChat: () => void;
   onLock: () => void;
 }
@@ -53,8 +50,6 @@ function DigitalClock({
 }
 
 export function Navbar({
-  isEmailMode,
-  onToggleEmailMode,
   onClearChat,
   onLock,
 }: NavbarProps) {
@@ -160,16 +155,6 @@ export function Navbar({
       </div>
 
       <div className="flex items-center gap-2">
-        <Button
-          variant={isEmailMode ? "default" : "outline"}
-          size="sm"
-          onClick={onToggleEmailMode}
-          className={cn("gap-2")}
-          data-testid="button-daily-report"
-        >
-          <Mail className="w-4 h-4" />
-          <span className="hidden sm:inline">Daily Report</span>
-        </Button>
         <SettingsDialog onClearChat={onClearChat} />
         <Button
           variant="ghost"

@@ -63,21 +63,3 @@ export interface Message {
   attachments: Attachment[] | null;
   createdAt: Date;
 }
-
-// ==========================================
-// EMAIL GENERATION
-// ==========================================
-
-export const emailRequestSchema = z.object({
-  context: z.string().min(1, "Work context is required"),
-  type: z.enum(["daily_report", "reply", "followup", "custom"]),
-});
-
-export type EmailRequest = z.infer<typeof emailRequestSchema>;
-
-export const emailResponseSchema = z.object({
-  subject: z.string(),
-  body: z.string(),
-});
-
-export type EmailResponse = z.infer<typeof emailResponseSchema>;

@@ -4,8 +4,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Navbar } from "@/components/navbar";
 import { ChatView } from "@/components/chat-view";
-import { EmailGenerator } from "@/components/email-generator";
-import type { Attachment, EmailResponse } from "@shared/schema";
+import type { Attachment } from "@shared/schema";
 
 interface SessionResponse {
   id: string;
@@ -28,7 +27,6 @@ const DEFAULT_SESSION_ID = "default";
 
 export default function Home() {
   const { toast } = useToast();
-  const [isEmailMode, setIsEmailMode] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [pendingMessage, setPendingMessage] = useState<MessageResponse | null>(
@@ -126,30 +124,7 @@ export default function Home() {
     },
   });
 
-  // Generate email mutation
-  const generateEmailMutation = useMutation({
-    mutationFn: async (data: { context: string; type: string }) => {
-      const response = await apiRequest("POST", "/api/email/generate", data);
-      return response.json() as Promise<EmailResponse>;
-    },
-    onError: () => {
-      toast({
-        title: "Failed to generate email",
-        description: "Please try again",
-        variant: "destructive",
-      });
-    },
-  });
-
   // Handlers
-  const handleToggleEmailMode = useCallback(() => {
-    setIsEmailMode((prev) => !prev);
-  }, []);
-
-  const handleCloseEmail = useCallback(() => {
-    setIsEmailMode(false);
-  }, []);
-
   const handleSendMessage = useCallback(
     (content: string, attachments?: Attachment[]) => {
       if (!sessionReady) return;
@@ -173,21 +148,6 @@ export default function Home() {
       });
     },
     [sessionReady, sendMessageMutation],
-  );
-
-  const handleGenerateEmail = useCallback(
-    async (context: string, type: string): Promise<EmailResponse | null> => {
-      try {
-        const result = await generateEmailMutation.mutateAsync({
-          context,
-          type,
-        });
-        return result;
-      } catch {
-        return null;
-      }
-    },
-    [generateEmailMutation],
   );
 
   const handleDeleteMessage = useCallback(
@@ -236,8 +196,6 @@ export default function Home() {
   return (
     <div className="flex flex-col h-screen w-full" data-testid="container-main">
       <Navbar
-        isEmailMode={isEmailMode}
-        onToggleEmailMode={handleToggleEmailMode}
         onClearChat={handleClearChat}
         onLock={() => {
           // Clear both session and JWT token (proper logout)
@@ -247,21 +205,13 @@ export default function Home() {
         }}
       />
       <main className="flex-1 overflow-hidden" data-testid="content-main">
-        {isEmailMode ? (
-          <EmailGenerator
-            onGenerate={handleGenerateEmail}
-            isLoading={generateEmailMutation.isPending}
-            onClose={handleCloseEmail}
-          />
-        ) : (
-          <ChatView
-            messages={pendingMessage ? [...messages, pendingMessage] : messages}
-            isLoading={isLoading || messagesLoading}
-            isTyping={isTyping}
-            onSendMessage={handleSendMessage}
-            onDeleteMessage={handleDeleteMessage}
-          />
-        )}
+        <ChatView
+          messages={pendingMessage ? [...messages, pendingMessage] : messages}
+          isLoading={isLoading || messagesLoading}
+          isTyping={isTyping}
+          onSendMessage={handleSendMessage}
+          onDeleteMessage={handleDeleteMessage}
+        />
       </main>
     </div>
   );

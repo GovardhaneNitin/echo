@@ -4,7 +4,6 @@ import rateLimit from "express-rate-limit";
 import { storage } from "./storage";
 import {
   generateChatResponse,
-  generateEmail,
   detectForgetCommand,
   removeMemoryFact,
 } from "./gemini";
@@ -13,7 +12,6 @@ import { auth } from "./auth";
 import {
   insertSessionSchema,
   insertMessageSchema,
-  emailRequestSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import { log } from "./index";
@@ -389,35 +387,7 @@ export async function registerRoutes(
     }
   });
 
-  // === Email Generation ===
 
-  // Generate professional email (with chat context)
-  app.post("/api/email/generate", requireAuth, async (req, res) => {
-    try {
-      const validatedData = emailRequestSchema.parse(req.body);
-
-      // Get chat history for context (from default session)
-      const chatMessages = await storage.getMessages("default");
-      const chatContext = chatMessages
-        .slice(-20) // Last 20 messages for context
-        .map((m) => `${m.role === "user" ? "Nitin" : "Echo"}: ${m.content}`)
-        .join("\n\n");
-
-      // Combine user context with chat history
-      const fullContext = chatContext
-        ? `RECENT CHAT HISTORY (for context about ongoing work):\n${chatContext}\n\n---\n\nUSER'S CURRENT REQUEST:\n${validatedData.context}`
-        : validatedData.context;
-
-      const email = await generateEmail(fullContext, validatedData.type);
-      res.json(email);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error generating email:", error);
-      res.status(500).json({ error: "Failed to generate email" });
-    }
-  });
 
   // === Memory Maintenance ===
 
