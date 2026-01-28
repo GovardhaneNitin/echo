@@ -32,6 +32,12 @@ const loginLimiter = rateLimit({
   message: { error: "Too many login attempts, try again later" },
 });
 
+// Helper to extract string param (handles Express types)
+const getParam = (param: string | string[] | undefined): string => {
+  if (Array.isArray(param)) return param[0] || '';
+  return param || '';
+};
+
 // Auth middleware for protected routes
 const requireAuth = (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
@@ -126,7 +132,7 @@ export async function registerRoutes(
   // Get single session
   app.get("/api/sessions/:id", requireAuth, async (req, res) => {
     try {
-      const session = await storage.getSession(req.params.id);
+      const session = await storage.getSession(getParam(req.params.id));
       if (!session) {
         return res.status(404).json({ error: "Session not found" });
       }
@@ -157,7 +163,7 @@ export async function registerRoutes(
     try {
       const updateSchema = insertSessionSchema.partial();
       const validatedData = updateSchema.parse(req.body);
-      const session = await storage.updateSession(req.params.id, validatedData);
+      const session = await storage.updateSession(getParam(req.params.id), validatedData);
       if (!session) {
         return res.status(404).json({ error: "Session not found" });
       }
@@ -174,7 +180,7 @@ export async function registerRoutes(
   // Delete session
   app.delete("/api/sessions/:id", requireAuth, async (req, res) => {
     try {
-      const deleted = await storage.deleteSession(req.params.id);
+      const deleted = await storage.deleteSession(getParam(req.params.id));
       if (!deleted) {
         return res.status(404).json({ error: "Session not found" });
       }
@@ -193,7 +199,7 @@ export async function registerRoutes(
     requireAuth,
     async (req, res) => {
       try {
-        const messages = await storage.getMessages(req.params.sessionId);
+        const messages = await storage.getMessages(getParam(req.params.sessionId));
         res.json(messages);
       } catch (error) {
         console.error("Error fetching messages:", error);
@@ -205,7 +211,7 @@ export async function registerRoutes(
   // Delete a single message
   app.delete("/api/messages/:id", requireAuth, async (req, res) => {
     try {
-      const deleted = await storage.deleteMessage(req.params.id);
+      const deleted = await storage.deleteMessage(getParam(req.params.id));
       if (!deleted) {
         return res.status(404).json({ error: "Message not found" });
       }
@@ -222,7 +228,7 @@ export async function registerRoutes(
     requireAuth,
     async (req, res) => {
       try {
-        await storage.deleteMessagesForSession(req.params.sessionId);
+        await storage.deleteMessagesForSession(getParam(req.params.sessionId));
         res.status(204).send();
       } catch (error) {
         console.error("Error clearing messages:", error);
@@ -427,35 +433,7 @@ export async function registerRoutes(
   });
 
   // === Memory Management ===
-
-  // Get memory content
-  app.get("/api/memory", requireAuth, async (req, res) => {
-    try {
-      const content = await memoryManager.getLongTermMemory();
-      res.json({ content });
-    } catch (error) {
-      console.error("Error reading memory:", error);
-      res.status(500).json({ error: "Failed to read memory" });
-    }
-  });
-
-  // Update memory content
-  app.put("/api/memory", requireAuth, async (req, res) => {
-    try {
-      const { content } = req.body;
-      if (typeof content !== "string") {
-        return res.status(400).json({ error: "Content must be a string" });
-      }
-      await memoryManager.updateMemory(content);
-      log("Memory updated");
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error updating memory:", error);
-      res.status(500).json({ error: "Failed to update memory" });
-    }
-  });
-
-  // === Memory Management (NEW) ===
+  // NOTE: More specific routes MUST come before general /api/memory routes
 
   // Search memory entries
   app.get("/api/memory/search", requireAuth, async (req, res) => {
@@ -503,6 +481,20 @@ export async function registerRoutes(
     }
   });
 
+  // Get optimized memory context
+  app.get("/api/memory/context", requireAuth, async (req, res) => {
+    try {
+      const { maxLength = 8000 } = req.query;
+      const context = await memoryManager.getOptimizedMemoryContext(
+        parseInt(maxLength as string, 10),
+      );
+      res.json({ context });
+    } catch (error) {
+      console.error("Error getting memory context:", error);
+      res.status(500).json({ error: "Failed to get memory context" });
+    }
+  });
+
   // Add memory entry
   app.post("/api/memory/add", requireAuth, async (req, res) => {
     try {
@@ -535,17 +527,30 @@ export async function registerRoutes(
     }
   });
 
-  // Get optimized memory context
-  app.get("/api/memory/context", requireAuth, async (req, res) => {
+  // Get memory content (MUST be after specific routes)
+  app.get("/api/memory", requireAuth, async (req, res) => {
     try {
-      const { maxLength = 8000 } = req.query;
-      const context = await memoryManager.getOptimizedMemoryContext(
-        parseInt(maxLength as string, 10),
-      );
-      res.json({ context });
+      const content = await memoryManager.getLongTermMemory();
+      res.json({ content });
     } catch (error) {
-      console.error("Error getting memory context:", error);
-      res.status(500).json({ error: "Failed to get memory context" });
+      console.error("Error reading memory:", error);
+      res.status(500).json({ error: "Failed to read memory" });
+    }
+  });
+
+  // Update memory content
+  app.put("/api/memory", requireAuth, async (req, res) => {
+    try {
+      const { content } = req.body;
+      if (typeof content !== "string") {
+        return res.status(400).json({ error: "Content must be a string" });
+      }
+      await memoryManager.updateMemory(content);
+      log("Memory updated");
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating memory:", error);
+      res.status(500).json({ error: "Failed to update memory" });
     }
   });
 
