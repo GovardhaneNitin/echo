@@ -887,6 +887,68 @@ export async function clearAllLogs(): Promise<{
   return { logsDeleted, summariesDeleted, archivesDeleted };
 }
 
+/**
+ * Reset ALL memory - clears MEMORY.json, backups, logs, summaries, archives
+ * This is a complete factory reset of the memory system
+ */
+export async function resetAllMemory(): Promise<{
+  memoryReset: boolean;
+  backupsDeleted: number;
+  logsDeleted: number;
+  summariesDeleted: number;
+  archivesDeleted: number;
+}> {
+  console.log("[Memory] Performing complete memory reset...");
+
+  let backupsDeleted = 0;
+
+  // Clear logs, summaries, archives
+  const logResult = await clearAllLogs();
+
+  // Reset MEMORY.json to empty state
+  try {
+    const emptyDb: MemoryDatabase = {
+      version: 1,
+      lastUpdated: new Date().toISOString(),
+      entries: [],
+    };
+    await saveMemoryDatabase(emptyDb);
+    console.log("[Memory] MEMORY.json reset to empty state");
+  } catch (err) {
+    console.error("[Memory] Failed to reset MEMORY.json:", err);
+  }
+
+  // Clear MEMORY.md
+  try {
+    await fs.writeFile(MEMORY_FILE, "# Echo Memory\n\n_Memory has been reset._\n");
+    console.log("[Memory] MEMORY.md reset");
+  } catch (err) {
+    console.error("[Memory] Failed to reset MEMORY.md:", err);
+  }
+
+  // Clear all backups
+  try {
+    const backupFiles = await fs.readdir(BACKUP_DIR);
+    for (const file of backupFiles) {
+      if (file.endsWith(".json")) {
+        await fs.unlink(path.join(BACKUP_DIR, file));
+        backupsDeleted++;
+      }
+    }
+    console.log(`[Memory] Deleted ${backupsDeleted} backups`);
+  } catch (err) {
+    // Directory might not exist
+  }
+
+  console.log("[Memory] Complete memory reset finished");
+
+  return {
+    memoryReset: true,
+    backupsDeleted,
+    ...logResult,
+  };
+}
+
 // ============================================
 // DAILY MEMORY EXTRACTION (runs at 6 AM)
 // ============================================
@@ -976,6 +1038,7 @@ export const memoryManager = {
   archiveSummaries,
   runLogMaintenance,
   clearAllLogs,
+  resetAllMemory,
   runDailyMemoryExtraction,
   // New structured memory functions
   addMemoryEntry,

@@ -6,7 +6,9 @@ import { SettingsDialog } from "./settings-dialog";
 
 interface NavbarProps {
   onClearChat: () => void;
+  onResetMemory: () => void;
   onLock: () => void;
+  isLocked?: boolean;
 }
 
 function DigitalClock({
@@ -51,7 +53,9 @@ function DigitalClock({
 
 export function Navbar({
   onClearChat,
+  onResetMemory,
   onLock,
+  isLocked,
 }: NavbarProps) {
   return (
     <header
@@ -155,7 +159,7 @@ export function Navbar({
       </div>
 
       <div className="flex items-center gap-2">
-        <SettingsDialog onClearChat={onClearChat} />
+        <SettingsDialog onClearChat={onClearChat} onResetMemory={onResetMemory} isLocked={isLocked} />
         <Button
           variant="ghost"
           size="icon"

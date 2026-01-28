@@ -157,7 +157,7 @@ export default function Home() {
     [deleteMessageMutation],
   );
 
-  // Clear all data mutation (complete reset)
+  // Clear all data mutation (clears chat history, keeps memory)
   const clearChatMutation = useMutation({
     mutationFn: async () => {
       await apiRequest("DELETE", "/api/clear-all");
@@ -174,13 +174,43 @@ export default function Home() {
       });
       setSessionReady(false);
       toast({
-        title: "All data cleared",
-        description: "Chat history and memory have been deleted",
+        title: "Chat history cleared",
+        description: "Messages and logs deleted. Memory preserved.",
       });
     },
     onError: () => {
       toast({
-        title: "Failed to clear data",
+        title: "Failed to clear chat",
+        description: "Please try again",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Reset ALL memory mutation (complete factory reset)
+  const resetMemoryMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/reset-memory");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions", DEFAULT_SESSION_ID],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/sessions", DEFAULT_SESSION_ID, "messages"],
+      });
+      setSessionReady(false);
+      toast({
+        title: "Complete reset",
+        description: "All memory and data have been erased.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to reset memory",
         description: "Please try again",
         variant: "destructive",
       });
@@ -191,18 +221,32 @@ export default function Home() {
     clearChatMutation.mutate();
   }, [clearChatMutation]);
 
+  const handleResetMemory = useCallback(() => {
+    resetMemoryMutation.mutate();
+  }, [resetMemoryMutation]);
+
+  const [isLocking, setIsLocking] = useState(false);
+
+  const handleLock = useCallback(() => {
+    // Set locking state to close any open dialogs immediately
+    setIsLocking(true);
+    // Small delay to allow dialogs to close before reload
+    setTimeout(() => {
+      sessionStorage.removeItem("echo_authenticated");
+      localStorage.removeItem("echo_jwt_token");
+      window.location.reload();
+    }, 50);
+  }, []);
+
   const isLoading = sessionLoading || !sessionReady;
 
   return (
     <div className="flex flex-col h-screen w-full" data-testid="container-main">
       <Navbar
         onClearChat={handleClearChat}
-        onLock={() => {
-          // Clear both session and JWT token (proper logout)
-          sessionStorage.removeItem("echo_authenticated");
-          localStorage.removeItem("echo_jwt_token");
-          window.location.reload();
-        }}
+        onResetMemory={handleResetMemory}
+        onLock={handleLock}
+        isLocked={isLocking}
       />
       <main className="flex-1 overflow-hidden" data-testid="content-main">
         <ChatView

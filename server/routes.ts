@@ -237,17 +237,17 @@ export async function registerRoutes(
     },
   );
 
-  // Clear all data (complete reset - database + logs)
+  // Clear all data (complete reset - database + logs, keeps memory)
   app.delete("/api/clear-all", requireAuth, async (req, res) => {
     try {
       // Clear database (messages and sessions)
       await storage.clearAllData();
 
-      // Clear logs, summaries, and archives (keeps MEMORY.md)
+      // Clear logs, summaries, and archives (keeps MEMORY.md and MEMORY.json)
       const logResult = await memoryManager.clearAllLogs();
 
       log(
-        `Cleared all data: DB reset + ${logResult.logsDeleted} logs, ${logResult.summariesDeleted} summaries, ${logResult.archivesDeleted} archives`,
+        `Cleared chat data: DB reset + ${logResult.logsDeleted} logs, ${logResult.summariesDeleted} summaries, ${logResult.archivesDeleted} archives (memory preserved)`,
       );
 
       res.json({
@@ -257,6 +257,29 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error clearing all data:", error);
       res.status(500).json({ error: "Failed to clear all data" });
+    }
+  });
+
+  // Reset ALL memory (complete factory reset - includes memory files)
+  app.delete("/api/reset-memory", requireAuth, async (req, res) => {
+    try {
+      // Clear database (messages and sessions)
+      await storage.clearAllData();
+
+      // Reset ALL memory including MEMORY.json, MEMORY.md, backups, logs
+      const result = await memoryManager.resetAllMemory();
+
+      log(
+        `Complete memory reset: ${result.backupsDeleted} backups, ${result.logsDeleted} logs, ${result.summariesDeleted} summaries, ${result.archivesDeleted} archives deleted`,
+      );
+
+      res.json({
+        success: true,
+        ...result,
+      });
+    } catch (error) {
+      console.error("Error resetting memory:", error);
+      res.status(500).json({ error: "Failed to reset memory" });
     }
   });
 
