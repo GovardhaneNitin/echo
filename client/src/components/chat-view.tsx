@@ -3,14 +3,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessage, TypingIndicator } from "./chat-message";
 import { ChatInput } from "./chat-input";
-import type { Attachment } from "@shared/schema";
 
 interface MessageResponse {
   id: string;
   sessionId: string;
   role: "user" | "assistant";
   content: string;
-  attachments: Attachment[] | null;
   createdAt: string;
 }
 
@@ -18,7 +16,7 @@ interface ChatViewProps {
   messages: MessageResponse[];
   isLoading: boolean;
   isTyping: boolean;
-  onSendMessage: (content: string, attachments?: Attachment[]) => void;
+  onSendMessage: (content: string) => void;
   onDeleteMessage?: (id: string) => void;
 }
 

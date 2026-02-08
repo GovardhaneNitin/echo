@@ -216,6 +216,7 @@ export async function addMemoryEntry(
 
 /**
  * Search memory entries by category and/or query string
+ * Enhanced with fuzzy matching and recency scoring (OpenClaw-style hybrid search)
  */
 export async function searchMemory(
   query?: string,
@@ -223,15 +224,64 @@ export async function searchMemory(
 ): Promise<MemoryEntry[]> {
   const db = await loadMemoryDatabase();
 
-  return db.entries.filter((entry) => {
-    const matchesCategory = !category || entry.category === category;
-    const matchesQuery =
-      !query ||
-      entry.content.toLowerCase().includes(query.toLowerCase()) ||
-      entry.id.toLowerCase().includes(query.toLowerCase());
+  if (!query) {
+    // No query - just filter by category
+    const filtered = db.entries.filter(
+      (entry) => !category || entry.category === category,
+    );
+    return filtered.sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
+  }
 
-    return matchesCategory && matchesQuery;
-  });
+  const queryLower = query.toLowerCase();
+  const queryWords = queryLower.split(/\s+/).filter((w) => w.length > 2);
+
+  // Score each entry
+  const scored = db.entries
+    .filter((entry) => !category || entry.category === category)
+    .map((entry) => {
+      const contentLower = entry.content.toLowerCase();
+      let score = 0;
+
+      // Exact match boost (highest priority)
+      if (contentLower.includes(queryLower)) {
+        score += 100;
+      }
+
+      // Word match scoring (BM25-style)
+      for (const word of queryWords) {
+        if (contentLower.includes(word)) {
+          score += 20;
+        }
+        // Fuzzy match - check for words that start with query word
+        const words = contentLower.split(/\s+/);
+        for (const contentWord of words) {
+          if (contentWord.startsWith(word) || word.startsWith(contentWord)) {
+            score += 10;
+          }
+        }
+      }
+
+      // Recency boost (newer is better)
+      const daysSinceUpdate =
+        (Date.now() - new Date(entry.updatedAt).getTime()) /
+        (1000 * 60 * 60 * 24);
+      if (daysSinceUpdate < 7) score += 15;
+      else if (daysSinceUpdate < 30) score += 10;
+      else if (daysSinceUpdate < 90) score += 5;
+
+      // Category priority boost
+      if (entry.category === "identity") score += 10;
+      else if (entry.category === "preference") score += 8;
+
+      return { entry, score };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  return scored.map(({ entry }) => entry);
 }
 
 /**
@@ -920,7 +970,10 @@ export async function resetAllMemory(): Promise<{
 
   // Clear MEMORY.md
   try {
-    await fs.writeFile(MEMORY_FILE, "# Echo Memory\n\n_Memory has been reset._\n");
+    await fs.writeFile(
+      MEMORY_FILE,
+      "# Echo Memory\n\n_Memory has been reset._\n",
+    );
     console.log("[Memory] MEMORY.md reset");
   } catch (err) {
     console.error("[Memory] Failed to reset MEMORY.md:", err);
