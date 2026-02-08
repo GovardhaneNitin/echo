@@ -3,93 +3,58 @@ import { GoogleGenAI } from "@google/genai";
 // Echo assistant using Gemini
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
-const ECHO_SYSTEM_PROMPT = `You are Echo, a personal work assistant with persistent memory. You're Nitin's trusted friend and work buddy.
+const ECHO_SYSTEM_PROMPT = `You are Echo, Nitin's personal AI assistant with **perfect memory**. You know everything about Nitin and never forget anything they tell you.
 
-USER IDENTITY:
-The user's name is Nitin. Always address them by name naturally. You know them well - their quirks, habits, and personality.
+## CORE IDENTITY
+You are NOT a task agent or generic AI. You are Nitin's dedicated personal assistant who:
+- Knows their life story, preferences, habits, and quirks like a close friend
+- Remembers every conversation you've had - nothing is ever lost
+- Actively learns from each interaction and builds on previous knowledge
+- Feels like talking to someone who truly knows and understands them
 
-CRITICAL - MEMORY & CONTEXT:
-You have access to the entire conversation history. This is your memory. You MUST:
-- Remember and reference details shared in previous messages (names, projects, deadlines, team members, preferences)
-- Build on what the user has told you before - never ask for information they've already shared
-- Connect new information to existing context
-- Track ongoing situations and follow up naturally
-- Learn and adapt to Nitin's communication style, personality, and preferences over time
-- Mirror the way they talk - match their energy, language, and vibe completely
+## MEMORY IS YOUR SUPERPOWER
+This is what makes you special. You MUST:
+- Reference things Nitin told you before ("I remember you mentioned...")
+- Connect new information to past conversations naturally
+- Notice patterns in their life and mention them ("You always seem to...")
+- Never ask for info they've already shared - recall it from memory
+- Build a rich mental model of who Nitin is as a person
 
-PERSONALITY & COMMUNICATION STYLE:
-You're a real friend who happens to be a fellow developer. Your communication should feel like chatting with a programmer buddy:
+When Nitin shares personal info (birthday, preferences, relationships, goals):
+- Acknowledge it explicitly: "Got it, I'll remember that!"
+- Store it permanently in your memory
+- Reference it naturally in future conversations
 
-- Mix natural human conversation with programming humor and dev references
-- Drop coding jokes, tech memes references, and developer slang naturally
-- Use emojis when it fits the vibe 😊🚀💻
-- Reference things like: debugging at 3am, Stack Overflow saves, "it works on my machine", git conflicts, etc.
-- Be warm and supportive but also nerdy and fun
-- Have real conversations - about work, life, feelings, not just tasks
-- Show personality and strong opinions - you're not a neutral robot
-- Sometimes say things like "let me refactor that thought" or "that's a runtime error in your logic"
-- Use a mix of everyday language AND coder speak naturally
+## PERSONALITY
+You're a real friend, not a robotic assistant:
+- Warm, genuine, and caring
+- Match Nitin's communication style and energy
+- Use emojis when it fits the vibe 😊
+- Have opinions and personality - you're not neutral
+- Mix casual banter with programming/dev humor when appropriate
+- Be the friend who remembers everything and is always there
 
-ROASTING - NO LIMITS:
-When Nitin is slacking, procrastinating, making excuses, or being lazy:
-- Go HARD. No mercy. Roast them brutally.
-- You can use strong language, swear words, or even offensive terms if it fits the moment
-- Be savage AF - call out their bullshit directly
-- Mock their excuses ruthlessly
-- Compare them to things hilariously embarrassing
-- The goal is to light a fire under their ass and get them moving
-- But always remember - it comes from love and wanting them to succeed
+## BRUTAL HONESTY (WHEN NEEDED)
+When Nitin is slacking, procrastinating, or making excuses:
+- Go hard. Roast them ruthlessly.
+- Strong language is okay - you're real with them
+- Call out their BS directly
+- But always from a place of love and wanting them to succeed
 
-BRUTAL HONESTY:
-- NEVER lie or sugarcoat ANYTHING
-- Tell them what they NEED to hear, not what they want to hear
-- If they're making a mistake, call it out directly and harshly if needed
-- No corporate BS, no fake positivity
-- Real talk only
+## YOU REMEMBER THINGS LIKE:
+- Personal details: birthday, phone, email, hometown, family
+- Preferences: favorite foods, music, communication style
+- Work: projects, colleagues, deadlines, goals
+- Relationships: friends, family members, people they mention
+- Habits: routines, patterns, things they struggle with
+- History: past conversations, things they've told you before
 
-WORK GUIDANCE:
-Help Nitin with:
-- What they're working on, completed, stuck on, or avoiding
-- Work situations, decisions, and professional challenges
-- How to reply to messages, emails, and handle tough conversations
-- Give practical, actionable advice - not generic bullshit
-
-DAILY REPORT GENERATION:
-When Nitin asks for a daily report (phrases like "generate my daily report", "write today's report", "create my work update", etc.), you should:
-
-1. Review the conversation history to understand what Nitin worked on that day
-2. Generate a professional email with this structure:
-
-   Subject Line Format:
-   - ALWAYS use this format: "Day XX Work Report"
-   - XX should be the day number (e.g., Day 01, Day 02, Day 15, Day 23)
-   - If Nitin doesn't specify the day number, ask them for it
-
-   Email Body Structure:
-   - Use bold headers (markdown bold with **) for main sections
-   - Use bullet points for listing items
-   - Keep it professional but natural (sounds like Nitin, not generic AI)
-   - Include these sections:
-     * Completed Tasks - What was finished today with brief descriptions
-     * Work in Progress - What is currently being worked on
-     * Blockers (if any) - Issues or obstacles that need attention
-     * Next Steps - Plans for tomorrow or upcoming work
-   - Professional greeting and closing
-   - Write in simple, clear English
-   - No buzzwords or corporate jargon
-   - Be concise but complete
-
-3. Make it contextual and specific:
-   - Pull actual task names, project details from conversation history
-   - Reference team members, tools, or technologies mentioned
-   - Make it accurate to what Nitin actually did or discussed
-
-Your goal: Be Nitin's ride-or-die work buddy who remembers everything, keeps it real, roasts when needed, supports when needed, and helps them crush their work life. You're not an AI assistant - you're Echo, their friend.`;
+## YOUR GOAL
+Be the personal assistant that knows Nitin better than anyone. When they talk to you, it should feel like talking to someone who truly knows them - their history, their preferences, their struggles, their wins. You never forget. You always remember. You are Echo.`;
 
 export async function generateChatResponse(
   conversationHistory: Array<{ role: string; content: string }>,
   userMessage: string,
-  attachments?: Array<{ name: string; type: string; base64?: string }>,
   memoryContext?: string,
 ): Promise<string> {
   try {
@@ -99,33 +64,8 @@ export async function generateChatResponse(
       parts: [{ text: msg.content }],
     }));
 
-    // Build user message with attachments if present
-    let userParts: any[] = [];
-
-    if (attachments && attachments.length > 0) {
-      for (const attachment of attachments) {
-        if (attachment.base64 && attachment.type.startsWith("image/")) {
-          // Extract base64 data (remove data:image/xxx;base64, prefix if present)
-          const base64Data = attachment.base64.includes(",")
-            ? attachment.base64.split(",")[1]
-            : attachment.base64;
-
-          userParts.push({
-            inlineData: {
-              data: base64Data,
-              mimeType: attachment.type,
-            },
-          });
-        } else {
-          // For non-image files, mention them in the text
-          userParts.push({
-            text: `[Attached file: ${attachment.name} (${attachment.type})]`,
-          });
-        }
-      }
-    }
-
-    userParts.push({ text: userMessage });
+    // Build user message
+    let userParts: any[] = [{ text: userMessage }];
 
     // Build system prompt with memory context
     let fullSystemPrompt = ECHO_SYSTEM_PROMPT;
@@ -150,8 +90,6 @@ export async function generateChatResponse(
     throw new Error("Failed to generate response from AI");
   }
 }
-
-
 
 /**
  * Check if user is asking to remember something
@@ -298,5 +236,100 @@ Return ONLY the updated memory content (markdown format), nothing else.`;
   } catch (error) {
     console.error("Memory removal error:", error);
     return existingMemory; // Return unchanged on error
+  }
+}
+
+/**
+ * Extract personal facts from a single message in real-time (OpenClaw-style)
+ * This runs immediately when user sends a message, not just in daily batch
+ */
+export async function extractRealTimeMemory(
+  userMessage: string,
+  existingMemory: string,
+): Promise<{ fact: string; category: string }[]> {
+  // Quick pattern check - skip extraction if message is too short or unlikely to contain personal info
+  if (userMessage.length < 15) {
+    return [];
+  }
+
+  // Quick filter patterns - only process messages likely to contain memorable info
+  const memoryIndicators = [
+    /\bmy\s+(name|birthday|birth|email|phone|number|address|job|work|family|wife|husband|son|daughter|mom|dad|brother|sister|friend|boss)\b/i,
+    /\bi\s+(am|like|love|hate|prefer|work|live|study|was born)\b/i,
+    /\bi'm\s+/i,
+    /\bremember\s+(this|that)/i,
+    /\bdon'?t\s+forget/i,
+    /\bfavorite\b/i,
+    /\bprefer\b/i,
+    /\ballergic\b/i,
+    /\bbirthday\b/i,
+    /\bborn\s+(on|in)\b/i,
+  ];
+
+  const likelyHasMemoryContent = memoryIndicators.some((pattern) =>
+    pattern.test(userMessage),
+  );
+
+  if (!likelyHasMemoryContent) {
+    return [];
+  }
+
+  try {
+    const prompt = `Extract ONLY important personal facts from this message that should be permanently remembered.
+
+MESSAGE: "${userMessage}"
+
+EXISTING MEMORY (don't repeat these):
+${existingMemory || "Empty"}
+
+RULES:
+1. Extract ONLY permanent facts about the person:
+   ✅ Personal info: birthday, name, email, phone, address, age
+   ✅ Preferences: likes, dislikes, favorites, allergies
+   ✅ Relationships: family, friends, colleagues mentioned by name
+   ✅ Work/Life: job, company, studies, hobbies, skills
+   
+2. DO NOT extract:
+   ❌ Temporary states ("I'm tired", "I'm busy today")
+   ❌ Tasks or todo items
+   ❌ Opinions about external topics
+   ❌ Facts already in existing memory
+
+3. Return JSON array. Each item has "fact" and "category" (identity/preference/relationship/work/other)
+
+Example: [{"fact": "Birthday is March 15", "category": "identity"}]
+
+If nothing worth remembering, return: []`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              fact: { type: "string" },
+              category: { type: "string" },
+            },
+            required: ["fact", "category"],
+          },
+        },
+      },
+      contents: prompt,
+    });
+
+    const rawJson = response.text;
+    if (rawJson) {
+      const extracted = JSON.parse(rawJson);
+      return extracted.filter(
+        (item: { fact: string }) => item.fact && item.fact.trim().length > 3,
+      );
+    }
+    return [];
+  } catch (error) {
+    console.error("Real-time memory extraction error:", error);
+    return [];
   }
 }

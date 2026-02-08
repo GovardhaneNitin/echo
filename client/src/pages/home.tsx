@@ -4,7 +4,6 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Navbar } from "@/components/navbar";
 import { ChatView } from "@/components/chat-view";
-import type { Attachment } from "@shared/schema";
 
 interface SessionResponse {
   id: string;
@@ -19,7 +18,6 @@ interface MessageResponse {
   sessionId: string;
   role: "user" | "assistant";
   content: string;
-  attachments: Attachment[] | null;
   createdAt: string;
 }
 
@@ -79,11 +77,7 @@ export default function Home() {
 
   // Send message mutation
   const sendMessageMutation = useMutation({
-    mutationFn: async (data: {
-      sessionId: string;
-      content: string;
-      attachments?: Attachment[];
-    }) => {
+    mutationFn: async (data: { sessionId: string; content: string }) => {
       const response = await apiRequest("POST", "/api/chat", data);
       return response.json();
     },
@@ -126,7 +120,7 @@ export default function Home() {
 
   // Handlers
   const handleSendMessage = useCallback(
-    (content: string, attachments?: Attachment[]) => {
+    (content: string) => {
       if (!sessionReady) return;
 
       // Create optimistic message to show immediately
@@ -135,7 +129,6 @@ export default function Home() {
         sessionId: DEFAULT_SESSION_ID,
         role: "user",
         content,
-        attachments: attachments || null,
         createdAt: new Date().toISOString(),
       };
       setPendingMessage(optimisticMessage);
@@ -144,7 +137,6 @@ export default function Home() {
       sendMessageMutation.mutate({
         sessionId: DEFAULT_SESSION_ID,
         content,
-        attachments,
       });
     },
     [sessionReady, sendMessageMutation],
@@ -241,7 +233,10 @@ export default function Home() {
   const isLoading = sessionLoading || !sessionReady;
 
   return (
-    <div className="flex flex-col h-screen w-full" data-testid="container-main">
+    <div
+      className="flex flex-col h-screen w-full safe-x safe-top"
+      data-testid="container-main"
+    >
       <Navbar
         onClearChat={handleClearChat}
         onResetMemory={handleResetMemory}

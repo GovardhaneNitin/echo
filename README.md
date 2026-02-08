@@ -13,7 +13,7 @@ An AI-powered personal work assistant with **persistent memory** that remembers 
 - 🤖 **AI-Powered** - Google Gemini 2.5 Flash for intelligent, contextual responses
 - 💬 **Persistent Chat** - SQLite database keeps all messages across restarts
 - 📧 **Email Generation** - Create professional emails (daily reports, replies, follow-ups)
-- 📎 **File Attachments** - Drag-and-drop file and image uploads
+- 📱 **Mobile-Friendly** - Responsive design with touch-friendly UI
 - 🔐 **JWT Authentication** - Secure password-based login with token expiry
 - 🌓 **Dark/Light Theme** - Professional workspace aesthetic
 

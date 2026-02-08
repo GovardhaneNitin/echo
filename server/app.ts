@@ -14,7 +14,13 @@ export async function createApp() {
   const app = express();
   const httpServer = createServer(app);
 
-  app.use(helmet());
+  // Helmet for security - disable CSP in dev mode for Vite HMR
+  app.use(
+    helmet({
+      contentSecurityPolicy:
+        process.env.NODE_ENV === "development" ? false : undefined,
+    }),
+  );
 
   app.use(
     express.json({
@@ -61,18 +67,25 @@ export async function createApp() {
 
   await registerRoutes(httpServer, app);
 
-  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+  app.use(
+    (
+      err: any,
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      const status = err.status || err.statusCode || 500;
+      const message = err.message || "Internal Server Error";
 
-    console.error("Internal Server Error:", err);
+      console.error("Internal Server Error:", err);
 
-    if (res.headersSent) {
-      return next(err);
-    }
+      if (res.headersSent) {
+        return next(err);
+      }
 
-    return res.status(status).json({ message });
-  });
+      return res.status(status).json({ message });
+    },
+  );
 
   return { app, httpServer };
 }

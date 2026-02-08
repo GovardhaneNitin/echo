@@ -6,13 +6,11 @@ import {
   generateChatResponse,
   detectForgetCommand,
   removeMemoryFact,
+  extractRealTimeMemory,
 } from "./gemini";
 import { memoryManager } from "./memory";
 import { auth } from "./auth";
-import {
-  insertSessionSchema,
-  insertMessageSchema,
-} from "@shared/schema";
+import { insertSessionSchema, insertMessageSchema } from "@shared/schema";
 import { z } from "zod";
 import { log } from "./log";
 
@@ -34,8 +32,8 @@ const loginLimiter = rateLimit({
 
 // Helper to extract string param (handles Express types)
 const getParam = (param: string | string[] | undefined): string => {
-  if (Array.isArray(param)) return param[0] || '';
-  return param || '';
+  if (Array.isArray(param)) return param[0] || "";
+  return param || "";
 };
 
 // Auth middleware for protected routes
@@ -163,7 +161,10 @@ export async function registerRoutes(
     try {
       const updateSchema = insertSessionSchema.partial();
       const validatedData = updateSchema.parse(req.body);
-      const session = await storage.updateSession(getParam(req.params.id), validatedData);
+      const session = await storage.updateSession(
+        getParam(req.params.id),
+        validatedData,
+      );
       if (!session) {
         return res.status(404).json({ error: "Session not found" });
       }
@@ -199,7 +200,9 @@ export async function registerRoutes(
     requireAuth,
     async (req, res) => {
       try {
-        const messages = await storage.getMessages(getParam(req.params.sessionId));
+        const messages = await storage.getMessages(
+          getParam(req.params.sessionId),
+        );
         res.json(messages);
       } catch (error) {
         console.error("Error fetching messages:", error);
@@ -292,7 +295,6 @@ export async function registerRoutes(
       const chatSchema = insertMessageSchema.pick({
         sessionId: true,
         content: true,
-        attachments: true,
       });
 
       const validatedData = chatSchema.parse(req.body);
@@ -326,7 +328,6 @@ export async function registerRoutes(
         sessionId: validatedData.sessionId,
         role: "user",
         content: validatedData.content,
-        attachments: validatedData.attachments,
       });
 
       // Get current times for context
@@ -355,11 +356,6 @@ export async function registerRoutes(
       const aiResponseText = await generateChatResponse(
         conversationHistory,
         `${timeContext}\n\n${validatedData.content}`,
-        validatedData.attachments?.map((a) => ({
-          name: a.name,
-          type: a.type,
-          base64: a.base64,
-        })),
         memoryContext,
       );
 
@@ -376,6 +372,42 @@ export async function registerRoutes(
         .catch((err) => {
           console.error("Failed to append to daily log:", err);
         });
+
+      // Real-time memory extraction (OpenClaw-style) - extract facts immediately
+      (async () => {
+        try {
+          const existingMemory = await memoryManager.getLongTermMemory();
+          const extracted = await extractRealTimeMemory(
+            validatedData.content,
+            existingMemory,
+          );
+
+          if (extracted.length > 0) {
+            for (const item of extracted) {
+              // Map category to our memory categories
+              const categoryMap: Record<
+                string,
+                "identity" | "preference" | "fact" | "skill" | "project"
+              > = {
+                identity: "identity",
+                preference: "preference",
+                relationship: "fact",
+                work: "project",
+                other: "fact",
+              };
+              const category = categoryMap[item.category] || "fact";
+              await memoryManager.addMemoryEntry(
+                item.fact,
+                category,
+                "real-time-extraction",
+              );
+            }
+            log(`Real-time memory: extracted ${extracted.length} fact(s)`);
+          }
+        } catch (err) {
+          console.error("Real-time memory extraction failed:", err);
+        }
+      })();
 
       // === MEMORY OPERATIONS ===
       // Only handle "forget" commands instantly - extraction runs daily at 6 AM
@@ -415,8 +447,6 @@ export async function registerRoutes(
       });
     }
   });
-
-
 
   // === Memory Maintenance ===
 
@@ -523,7 +553,11 @@ export async function registerRoutes(
     try {
       const { content, category = "fact" } = req.body;
 
-      if (!content || typeof content !== "string" || content.trim().length === 0) {
+      if (
+        !content ||
+        typeof content !== "string" ||
+        content.trim().length === 0
+      ) {
         return res.status(400).json({ error: "Content is required" });
       }
 
@@ -539,7 +573,9 @@ export async function registerRoutes(
   app.post("/api/memory/deduplicate", requireAuth, async (req, res) => {
     try {
       const result = await memoryManager.deduplicateMemory();
-      log(`Deduplicated memory: ${result.duplicatesRemoved} removed, ${result.entriesKept} kept`);
+      log(
+        `Deduplicated memory: ${result.duplicatesRemoved} removed, ${result.entriesKept} kept`,
+      );
       res.json({
         success: true,
         ...result,
