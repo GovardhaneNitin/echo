@@ -14,7 +14,7 @@ import {
   insertMessageSchema,
 } from "@shared/schema";
 import { z } from "zod";
-import { log } from "./index";
+import { log } from "./log";
 
 // Rate limiting - prevents API abuse
 const apiLimiter = rateLimit({
